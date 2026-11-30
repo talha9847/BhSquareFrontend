@@ -135,6 +135,9 @@ const EstimationPanel = ({
   const [profitAfterDis, setProfitAfterDis] = useState(0);
   const [materialCost, setMaterialCost] = useState(0);
   const [subsidyAmount, setSubsidyAmount] = useState(0);
+
+  const [phaseId, setPhaseId] = useState(1);
+
   const [inputData, setInputData] = useState({
     panel_qty: 0,
     panel_wattage: 0,
@@ -222,9 +225,12 @@ const EstimationPanel = ({
   const handleGenerateEstimation = async (e) => {
     e.preventDefault();
     setLoading(true);
+
+    console.log(phaseId);
+
     try {
       const response = await axios.post(
-        "/api/estimation/generateEstimation",
+        `/api/estimation/generateEstimation/${phaseId}`,
         inputData,
       );
       if (response.data?.success) {
@@ -513,6 +519,24 @@ const EstimationPanel = ({
                   <option value="Residential">Residential</option>
                   <option value="Commercial">Commercial</option>
                   <option value="Industrial">Industrial</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 ml-1 tracking-widest">
+                  Customer Type
+                </label>
+                <select
+                  name="phase_type"
+                  required
+                  onChange={(e) => {
+                    setPhaseId(e.target.value);
+                  }}
+                  className="w-full mt-1.5 p-3.5 bg-slate-50 border border-slate-200 rounded-xl outline-none font-bold text-sm"
+                >
+                  <option value={1}>Residential 1 Phase</option>
+                  <option value={2}>Residential 3 Phase</option>
+                  <option value={3}>Commercial 1 Phase</option>
+                  <option value={4}>Commercial 3 Phase</option>
                 </select>
               </div>
             </div>

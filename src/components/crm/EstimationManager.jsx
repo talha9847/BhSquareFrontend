@@ -28,6 +28,8 @@ const EstimationManager = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [editingId, setEditingId] = useState(null);
 
+  const [phaseId, setPhaseId] = useState(1);
+
   // Inverter States
   const [inverters, setInverters] = useState([]);
   const [isInverterModalOpen, setIsInverterModalOpen] = useState(false);
@@ -44,6 +46,7 @@ const EstimationManager = () => {
     qty: "",
     price: "",
     gst: "",
+    phase_type_id: phaseId,
   });
   const handleDeleteClick = async (item) => {
     const result = await Swal.fire({
@@ -94,7 +97,7 @@ const EstimationManager = () => {
   const getEstimations = async () => {
     setTableLoading(true);
     try {
-      const res = await axios.get("/api/estimation/getEstimations", {
+      const res = await axios.get(`/api/estimation/getEstimations/${phaseId}`, {
         withCredentials: true,
       });
       if (res.data?.success) {
@@ -137,6 +140,10 @@ const EstimationManager = () => {
     getInverters();
   }, []);
 
+  useEffect(() => {
+    getEstimations();
+  }, [phaseId]);
+
   const handleEditClick = (item) => {
     setEditingId(item.id);
     setFormData({
@@ -145,6 +152,7 @@ const EstimationManager = () => {
       qty: item.qty || "",
       price: item.price || "",
       gst: item.gst || "",
+      phase_type_id: phaseId,
     });
     setIsModalOpen(true);
   };
@@ -157,6 +165,7 @@ const EstimationManager = () => {
       qty: "",
       price: "",
       gst: "",
+      phase_type_id: phaseId,
     });
     setIsModalOpen(true);
   };
@@ -164,6 +173,7 @@ const EstimationManager = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    console.log(formData);
 
     try {
       let res = editingId
@@ -295,6 +305,7 @@ const EstimationManager = () => {
 
         <main className="crm-main p-4 lg:p-8">
           {/* Header */}
+
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
             <h1 className="text-3xl lg:text-4xl font-black text-slate-900 tracking-tight uppercase">
               Estimation Services
@@ -308,6 +319,7 @@ const EstimationManager = () => {
                   <Plus size={16} /> Add Estimation
                 </button>
               </div>
+
               <div className="bg-white border border-slate-200 px-6 py-3 rounded-2xl shadow-sm flex items-center gap-4">
                 <div className="p-2 bg-green-50 text-green-600 rounded-xl">
                   <IndianRupee size={20} />
@@ -338,6 +350,23 @@ const EstimationManager = () => {
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
+          </div>
+
+          <div>
+            <select
+              onChange={(e) => {
+                console.log(e.target.value);
+                setPhaseId(e.target.value);
+                setFormData({ ...formData, phase_type_id: e.target.value });
+              }}
+              name="phase"
+              id="phase"
+            >
+              <option value={1}>RESIDENTIAL 1 PHASE</option>
+              <option value={2}>RESIDENTIAL 3 PHASE</option>
+              <option value={3}>COMMERCIAL 1 PHASE</option>
+              <option value={4}>COMMERCIAL 3 PHASE</option>
+            </select>
           </div>
 
           {/* Inverter Rates Section */}
