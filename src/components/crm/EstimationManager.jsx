@@ -10,6 +10,7 @@ import {
   IndianRupee,
   Zap,
   Trash2,
+  ChevronDown,
 } from "lucide-react";
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
@@ -352,21 +353,45 @@ const EstimationManager = () => {
             </div>
           </div>
 
-          <div>
-            <select
-              onChange={(e) => {
-                console.log(e.target.value);
-                setPhaseId(e.target.value);
-                setFormData({ ...formData, phase_type_id: e.target.value });
-              }}
-              name="phase"
-              id="phase"
-            >
-              <option value={1}>RESIDENTIAL 1 PHASE</option>
-              <option value={2}>RESIDENTIAL 3 PHASE</option>
-              <option value={3}>COMMERCIAL 1 PHASE</option>
-              <option value={4}>COMMERCIAL 3 PHASE</option>
-            </select>
+          {/* Phase Selection */}
+          <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-slate-200 rounded-3xl p-5 shadow-sm">
+            <div className="flex items-center gap-3">
+              <div className="p-3 bg-blue-50 text-[#1a5695] rounded-2xl">
+                <Layers size={20} />
+              </div>
+              <div>
+                <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider">
+                  Estimation Phase
+                </h3>
+                <p className="text-xs text-slate-400 font-medium mt-1">
+                  Select your system configuration
+                </p>
+              </div>
+            </div>
+
+            <div className="relative w-full sm:w-80">
+              <select
+                onChange={(e) => {
+                  setPhaseId(e.target.value);
+                  setFormData({
+                    ...formData,
+                    phase_type_id: e.target.value,
+                  });
+                }}
+                name="phase"
+                id="phase"
+                className="w-full appearance-none bg-slate-50 border border-slate-200 hover:border-[#1a5695] focus:border-[#1a5695] focus:ring-4 focus:ring-blue-100 rounded-2xl px-5 py-4 pr-12 text-sm font-bold text-slate-700 outline-none transition-all cursor-pointer"
+              >
+                <option value="1">Residential - 1 Phase</option>
+                <option value="2">Residential - 3 Phase</option>
+                <option value="3">Commercial - 1 Phase</option>
+                <option value="4">Commercial - 3 Phase</option>
+              </select>
+
+              <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-[#1a5695]">
+                <ChevronDown size={18} />
+              </div>
+            </div>
           </div>
 
           {/* Inverter Rates Section */}

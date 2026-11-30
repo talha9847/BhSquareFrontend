@@ -226,7 +226,6 @@ const EstimationPanel = ({
     e.preventDefault();
     setLoading(true);
 
-    console.log(phaseId);
 
     try {
       const response = await axios.post(
