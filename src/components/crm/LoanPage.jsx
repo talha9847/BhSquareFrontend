@@ -162,8 +162,9 @@ const LoanPage = () => {
                             <td className="px-6 py-4">
                               <div className="flex items-center gap-3">
                                 {/* AVATAR */}
-                                <div className="w-10 h-10 bg-blue-50 text-[#1a5695] rounded-2xl flex items-center justify-center font-black border border-blue-100 uppercase">
-                                  {lead?.customer_name?.charAt(0) || "?"}
+                                <div className="w-15 h-15 bg-blue-50 text-[#1a5695] rounded-2xl flex items-center justify-center font-black border border-blue-100 uppercase">
+                                  {customer?.registration?.file_generation
+                                    ?.cs_no || "N/A"}
                                 </div>
 
                                 <div>

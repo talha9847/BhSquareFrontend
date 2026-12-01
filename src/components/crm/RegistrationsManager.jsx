@@ -127,6 +127,7 @@ const RegistrationsManager = () => {
 
   const filteredList = data.filter(
     (item) =>
+      item.cs_no?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.customer_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.registration_id?.toString().includes(searchTerm),
   );
