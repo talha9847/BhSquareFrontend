@@ -211,26 +211,39 @@ const Dispatch = () => {
                           className="hover:bg-slate-50/80 transition-colors group"
                         >
                           <td className="px-6 py-4">
-                            {/* Name & Badge Container */}
-                            <div className="flex items-center gap-2">
-                              <p
-                                onClick={() =>
-                                  navigate("/master", {
-                                    state: {
-                                      customerId: d.customer_id,
-                                      leadId: d.lead_id,
-                                    },
-                                  })
-                                }
-                                className="font-bold text-slate-800 text-sm cursor-pointer hover:text-[#1a5695] transition-colors leading-tight"
-                              >
-                                {d.customer_name}
-                              </p>
+                            <div className="flex items-center gap-3">
+                              {/* Avatar Box */}
+                              <div className="w-12 h-12 bg-blue-50 text-[#1a5695] rounded-2xl flex items-center justify-center font-black border border-blue-100 uppercase text-[15px] leading-none">
+                                {d.cs_no || "N/A"}
+                              </div>
+                              <div>
+                                <p
+                                  onClick={() =>
+                                    navigate("/master", {
+                                      state: {
+                                        customerId: d.customer_id,
+                                        leadId: d.lead_id,
+                                      },
+                                    })
+                                  }
+                                  className="font-bold text-slate-800 text-sm cursor-pointer hover:text-[#1a5695] transition-colors leading-tight"
+                                >
+                                  {d.customer_name}
+                                </p>
+
+                                {/* Address Row */}
+                                <div className="flex items-center gap-1 text-slate-400 text-[11px] mt-0.5">
+                                  <MapPin size={10} />
+                                  <span className="truncate max-w-[200px]">
+                                    {d.address}
+                                  </span>
+                                </div>
+                              </div>
 
                               {/* Colorful Type Badge */}
                               <span
                                 className={`
-        text-[9px] px-1 rounded font-bold uppercase border
+        text-[9px] px-1.5 rounded font-bold uppercase border
         ${
           d.installation_type === "Residential"
             ? "bg-blue-50 text-blue-600 border-blue-100"
@@ -243,14 +256,6 @@ const Dispatch = () => {
       `}
                               >
                                 {d.installation_type?.substring(0, 3)}
-                              </span>
-                            </div>
-
-                            {/* Address Row */}
-                            <div className="flex items-center gap-1.5 text-slate-400 text-[11px] mt-1">
-                              <MapPin size={10} />
-                              <span className="truncate max-w-[150px]">
-                                {d.address}
                               </span>
                             </div>
                           </td>

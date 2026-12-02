@@ -257,19 +257,50 @@ const Cost = () => {
                         className="group hover:bg-slate-50/50 transition-colors"
                       >
                         <td className="px-8 py-6">
-                          <span
-                            onClick={() => {
-                              navigate("/master", {
-                                state: {
-                                  customerId: item.customerId,
-                                  leadId: item.leadId,
-                                },
-                              });
-                            }}
-                            className="font-black text-slate-800 text-sm uppercase cursor-pointer"
-                          >
-                            {item.customer_name}
-                          </span>
+                          <div className="flex items-center gap-3">
+                            {/* Avatar Box */}
+                            <div className="w-12 h-12 bg-blue-50 text-[#1a5695] rounded-2xl flex items-center justify-center font-black border border-blue-100 uppercase text-[15px] leading-none">
+                              {item.cs_no || "N/A"}
+                            </div>
+                            <div>
+                              <p
+                                onClick={() => {
+                                  navigate("/master", {
+                                    state: {
+                                      customerId: item.customerId,
+                                      leadId: item.leadId,
+                                    },
+                                  });
+                                }}
+                                className="font-bold text-slate-800 text-sm cursor-pointer hover:text-[#1a5695] transition-colors leading-tight"
+                              >
+                                {item.customer_name}
+                              </p>
+
+                              <div className="flex items-center gap-1 text-slate-400 text-[11px] mt-0.5">
+                                <span className="font-bold">
+                                  {item.contact_number}
+                                </span>
+                              </div>
+                            </div>
+
+                            <span
+                              className={`
+        text-[9px] px-1.5 rounded font-bold uppercase border
+        ${
+          item.installation_type === "Residential"
+            ? "bg-blue-50 text-blue-600 border-blue-100"
+            : item.installation_type === "Commercial"
+              ? "bg-purple-50 text-purple-600 border-purple-100"
+              : item.installation_type === "Industrial"
+                ? "bg-amber-50 text-amber-700 border-amber-100"
+                : "bg-slate-50 text-slate-400 border-slate-100"
+        }
+      `}
+                            >
+                              {item.installation_type?.substring(0, 3)}
+                            </span>
+                          </div>
                         </td>
                         <td className="px-6 py-6 flex items-center justify-center gap-2">
                           <CostBox label="Kit" value={item.kit_cost} />

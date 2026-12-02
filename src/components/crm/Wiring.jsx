@@ -197,29 +197,37 @@ const Wiring = () => {
                             #{item.wiring_id}
                           </td>
                           <td className="px-6 py-4">
-                            <div
-                              onClick={() =>
-                                navigate("/master", {
-                                  state: {
-                                    customerId: item.customer_id,
-                                    leadId: item.lead_id,
-                                  },
-                                })
-                              }
-                              className="font-bold text-slate-800 text-sm uppercase cursor-pointer hover:text-[#1a5695] transition-colors"
-                            >
-                              {item.customer_name}
-                            </div>
+                            <div className="flex items-center gap-3">
+                              {/* Avatar Box */}
+                              <div className="w-12 h-12 bg-blue-50 text-[#1a5695] rounded-2xl flex items-center justify-center font-black border border-blue-100 uppercase text-[15px] leading-none">
+                                {item.cs_no || "N/A"}
+                              </div>
+                              <div>
+                                <p
+                                  onClick={() =>
+                                    navigate("/master", {
+                                      state: {
+                                        customerId: item.customer_id,
+                                        leadId: item.lead_id,
+                                      },
+                                    })
+                                  }
+                                  className="font-bold text-slate-800 text-sm cursor-pointer hover:text-[#1a5695] transition-colors leading-tight"
+                                >
+                                  {item.customer_name}
+                                </p>
 
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <div className="text-[10px] text-slate-400 font-bold">
-                                {item.contact_number}
+                                <div className="flex items-center gap-1 text-slate-400 text-[11px] mt-0.5">
+                                  <span className="font-bold">
+                                    {item.contact_number}
+                                  </span>
+                                </div>
                               </div>
 
                               {/* Colorful Type Badge */}
                               <span
                                 className={`
-        text-[9px] px-1 rounded font-bold uppercase border
+        text-[9px] px-1.5 rounded font-bold uppercase border
         ${
           item.installation_type === "Residential"
             ? "bg-blue-50 text-blue-600 border-blue-100"

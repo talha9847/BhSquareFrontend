@@ -290,15 +290,30 @@ const Completed = () => {
                         className="group hover:bg-slate-50/50 transition-colors"
                       >
                         <td className="px-8 py-6">
-                          <div>
-                            <p className="font-black text-slate-800 text-sm uppercase">
-                              {item.customer_name}
-                            </p>
-                            <div className="flex items-center gap-2 mt-1 text-slate-400">
-                              <Phone size={10} />
-                              <span className="text-[10px] font-bold">
-                                {item.mobile}
-                              </span>
+                          <div className="flex items-center gap-3">
+                            {/* Avatar Box */}
+                            <div className="w-12 h-12 bg-blue-50 text-[#1a5695] rounded-2xl flex items-center justify-center font-black border border-blue-100 uppercase text-[15px] leading-none">
+                              {item.cs_no || "N/A"}
+                            </div>
+                            <div>
+                              <p
+                                onClick={() =>
+                                  navigate("/master", {
+                                    state: {
+                                      customerId: item.customerId,
+                                      leadId: item.leadId,
+                                    },
+                                  })
+                                }
+                                className="font-bold text-slate-800 text-sm cursor-pointer hover:text-[#1a5695] transition-colors leading-tight"
+                              >
+                                {item.customer_name}
+                              </p>
+
+                              <div className="flex items-center gap-1 text-slate-400 text-[11px] mt-0.5">
+                                <Phone size={10} />
+                                <span className="font-bold">{item.mobile}</span>
+                              </div>
                             </div>
                           </div>
                         </td>

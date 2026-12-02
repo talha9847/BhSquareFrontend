@@ -12,12 +12,14 @@ import {
   Zap,
   Trash2,
   ChevronDown,
+  Download,
 } from "lucide-react";
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
 import axios from "axios";
 import { toast } from "react-toastify";
 import Swal from "sweetalert2";
+import { downloadEstimationsPDF } from "../../utils/pdfUtils";
 
 const EstimationManager = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -342,6 +344,20 @@ const EstimationManager = () => {
                   className="flex items-center gap-2 px-6 py-3 bg-slate-800 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest hover:scale-105 transition-all shadow-lg"
                 >
                   <Layers size={16} /> Go to Phases
+                </button>
+                <button
+                  onClick={() =>
+                    downloadEstimationsPDF({
+                      estimations,
+                      searchQuery,
+                      phaseId,
+                      formatCurrency,
+                      calculateItemTotal,
+                    })
+                  }
+                  className="flex items-center gap-2 px-6 py-3 bg-[#1a5695] text-white rounded-2xl font-black text-[10px] uppercase tracking-widest hover:scale-105 transition-all shadow-lg"
+                >
+                  <Download size={16} /> Download PDF
                 </button>
               </div>
 

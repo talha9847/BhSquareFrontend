@@ -484,27 +484,37 @@ const FinalStage = () => {
                             #{item.final_stage_id}
                           </td>
                           <td className="px-6 py-4">
-                            <div
-                              onClick={() =>
-                                navigate("/master", {
-                                  state: {
-                                    customerId: item.customer_id,
-                                    leadId: item.lead_id,
-                                  },
-                                })
-                              }
-                              className="font-bold text-slate-800 text-sm uppercase leading-tight cursor-pointer hover:text-[#1a5695] transition-colors"
-                            >
-                              {item.customer_name}
-                            </div>
-                            <div className="text-[10px] text-slate-400 font-bold flex items-center gap-1.5 mt-1">
-                              <span className="text-[#1a5695]">
-                                {item.contact_number}
-                              </span>
-                              <span className="w-1 h-1 bg-slate-300 rounded-full"></span>
-                              <span className="uppercase truncate max-w-[150px]">
-                                {item.address}
-                              </span>
+                            <div className="flex items-center gap-3">
+                              {/* Avatar Box */}
+                              <div className="w-12 h-12 bg-blue-50 text-[#1a5695] rounded-2xl flex items-center justify-center font-black border border-blue-100 uppercase text-[15px] leading-none">
+                                {item.cs_no || "N/A"}
+                              </div>
+                              <div>
+                                <p
+                                  onClick={() =>
+                                    navigate("/master", {
+                                      state: {
+                                        customerId: item.customer_id,
+                                        leadId: item.lead_id,
+                                      },
+                                    })
+                                  }
+                                  className="font-bold text-slate-800 text-sm cursor-pointer hover:text-[#1a5695] transition-colors leading-tight"
+                                >
+                                  {item.customer_name}
+                                </p>
+
+                                <div className="text-[10px] text-slate-400 font-bold flex items-center gap-1.5 mt-0.5">
+                                  <span className="text-[#1a5695]">
+                                    {item.contact_number}
+                                  </span>
+                                  <span className="w-1 h-1 bg-slate-300 rounded-full"></span>
+                                  <span className="uppercase truncate max-w-[150px]">
+                                    {item.address}
+                                  </span>
+                                </div>
+                              </div>
+
                               <span
                                 className={`
                                 text-[9px] px-1 rounded font-bold uppercase border ml-0.5
@@ -517,7 +527,7 @@ const FinalStage = () => {
                                         ? "bg-amber-50 text-amber-700 border-amber-100"
                                         : "bg-slate-50 text-slate-400 border-slate-100"
                                 }
-                                    `}
+                                  `}
                               >
                                 {item.installation_type?.substring(0, 3)}
                               </span>
