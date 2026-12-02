@@ -26,6 +26,7 @@ const EstimationManager = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [tableLoading, setTableLoading] = useState(true);
+  const [pdfLoading, setPdfLoading] = useState(false);
 
   const [estimations, setEstimations] = useState([]);
   const [estimationTypes, setEstimationTypes] = useState([]);
@@ -295,6 +296,37 @@ const EstimationManager = () => {
       maximumFractionDigits: 2,
     }).format(num);
 
+  const selectedPhaseName =
+    phaseTypes.find((phase) => String(phase.id) === String(phaseId))?.name ||
+    {
+      1: "Residential - 1 Phase",
+      2: "Residential - 3 Phase",
+      3: "Commercial - 1 Phase",
+      4: "Commercial - 3 Phase",
+    }[phaseId] ||
+    `Phase ${phaseId}`;
+
+  const handleDownloadPDF = async () => {
+    try {
+      setPdfLoading(true);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      downloadEstimationsPDF({
+        estimations,
+        searchQuery,
+        phaseId,
+        phaseName: selectedPhaseName,
+      });
+
+      toast.success("PDF downloaded successfully");
+    } catch (error) {
+      console.error("PDF download failed:", error);
+      toast.error(error.message || "Failed to download PDF");
+    } finally {
+      setPdfLoading(false);
+    }
+  };
+
   const groupedEstimations = estimations
     .filter((item) =>
       item.name?.toLowerCase().includes(searchQuery.toLowerCase()),
@@ -346,18 +378,16 @@ const EstimationManager = () => {
                   <Layers size={16} /> Go to Phases
                 </button>
                 <button
-                  onClick={() =>
-                    downloadEstimationsPDF({
-                      estimations,
-                      searchQuery,
-                      phaseId,
-                      formatCurrency,
-                      calculateItemTotal,
-                    })
-                  }
-                  className="flex items-center gap-2 px-6 py-3 bg-[#1a5695] text-white rounded-2xl font-black text-[10px] uppercase tracking-widest hover:scale-105 transition-all shadow-lg"
+                  onClick={handleDownloadPDF}
+                  disabled={pdfLoading}
+                  className="flex items-center gap-2 px-6 py-3 bg-[#1a5695] text-white rounded-2xl font-black text-[10px] uppercase tracking-widest hover:scale-105 transition-all shadow-lg disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100"
                 >
-                  <Download size={16} /> Download PDF
+                  {pdfLoading ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <Download size={16} />
+                  )}
+                  {pdfLoading ? "Generating..." : "Download PDF"}
                 </button>
               </div>
 
