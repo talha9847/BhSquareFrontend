@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Search,
   Plus,
@@ -26,8 +27,11 @@ const EstimationManager = () => {
 
   const [estimations, setEstimations] = useState([]);
   const [estimationTypes, setEstimationTypes] = useState([]);
+  const [phaseTypes, setPhaseTypes] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [editingId, setEditingId] = useState(null);
+
+  const navigate = useNavigate();
 
   const [phaseId, setPhaseId] = useState(1);
 
@@ -122,6 +126,19 @@ const EstimationManager = () => {
     } catch (error) {}
   };
 
+  const getPhaseTypes = async () => {
+    try {
+      const res = await axios.get("/api/estimation/getAllPhaseTypes", {
+        withCredentials: true,
+      });
+      if (res.data?.success) {
+        setPhaseTypes(res.data.data || []);
+      }
+    } catch (error) {
+      toast.error("Failed to load phase types");
+    }
+  };
+
   const getInverters = async () => {
     try {
       const res = await axios.get("/api/estimation/getInverters", {
@@ -138,6 +155,7 @@ const EstimationManager = () => {
   useEffect(() => {
     getEstimations();
     getEstimationTypes();
+    getPhaseTypes();
     getInverters();
   }, []);
 
@@ -319,6 +337,12 @@ const EstimationManager = () => {
                 >
                   <Plus size={16} /> Add Estimation
                 </button>
+                <button
+                  onClick={() => navigate("/phasetypes")}
+                  className="flex items-center gap-2 px-6 py-3 bg-slate-800 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest hover:scale-105 transition-all shadow-lg"
+                >
+                  <Layers size={16} /> Go to Phases
+                </button>
               </div>
 
               <div className="bg-white border border-slate-200 px-6 py-3 rounded-2xl shadow-sm flex items-center gap-4">
@@ -382,10 +406,20 @@ const EstimationManager = () => {
                 id="phase"
                 className="w-full appearance-none bg-slate-50 border border-slate-200 hover:border-[#1a5695] focus:border-[#1a5695] focus:ring-4 focus:ring-blue-100 rounded-2xl px-5 py-4 pr-12 text-sm font-bold text-slate-700 outline-none transition-all cursor-pointer"
               >
-                <option value="1">Residential - 1 Phase</option>
-                <option value="2">Residential - 3 Phase</option>
-                <option value="3">Commercial - 1 Phase</option>
-                <option value="4">Commercial - 3 Phase</option>
+                {phaseTypes.length > 0 ? (
+                  phaseTypes.map((pt) => (
+                    <option key={pt.id} value={pt.id}>
+                      {pt.name}
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="1">Residential - 1 Phase</option>
+                    <option value="2">Residential - 3 Phase</option>
+                    <option value="3">Commercial - 1 Phase</option>
+                    <option value="4">Commercial - 3 Phase</option>
+                  </>
+                )}
               </select>
 
               <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-[#1a5695]">

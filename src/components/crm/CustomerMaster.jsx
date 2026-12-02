@@ -280,7 +280,9 @@ const TechnicalModule = ({ customerId }) => {
         );
         if (res.status === 200) {
           setTech(res.data.data);
+          console.log(res.data.data);
           docId = res.data.data.document_id;
+          console.log(docId);
         }
       } catch (err) {}
     };
@@ -913,6 +915,9 @@ const EditCustomerModal = ({ lead, onClose, onUpdated }) => {
     total_capacity: lead?.total_capacity || "",
     // inverter_capacity: lead?.inverter_capacity || "",
     address: lead?.address || "",
+    estimation_sent: lead.estimation_sent,
+    loan_required: lead.loan_required,
+    site_visited: lead.site_visited,
   });
   const getSources = async () => {
     try {
@@ -949,7 +954,12 @@ const EditCustomerModal = ({ lead, onClose, onUpdated }) => {
 
     setSaving(true);
     setError("");
-    if (docId == 0) return;
+
+    console.log(docId);
+    if (docId == 0) {
+      setSaving(false);
+      return;
+    }
     try {
       const res = await axios.put(
         `/api/leads/updateCustomerBio/${lead.id}`,
@@ -1042,6 +1052,8 @@ const EditCustomerModal = ({ lead, onClose, onUpdated }) => {
             </div>
 
             {/* Project Category */}
+
+            {/* Project Category */}
             <div className="md:col-span-2 space-y-1">
               <label className="text-[10px] font-bold text-slate-400 ml-1 uppercase">
                 Project Category
@@ -1055,29 +1067,11 @@ const EditCustomerModal = ({ lead, onClose, onUpdated }) => {
               >
                 <option value="Residential">Residential</option>
                 <option value="Commercial">Commercial</option>
-                <div>
-                  <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
-                    Source Name
-                  </label>
-
-                  <select
-                    name="source_id"
-                    value={formData.source_id}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#1a5695] focus:ring-2 focus:ring-blue-100 outline-none text-sm font-semibold appearance-none"
-                  >
-                    {sources.map((v, i) => (
-                      <option key={i} value={v.id}>
-                        {v.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
                 <option value="Industrial">Industrial</option>
               </select>
             </div>
 
+            {/* Source Name */}
             <div>
               <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
                 Source Name
@@ -1089,83 +1083,62 @@ const EditCustomerModal = ({ lead, onClose, onUpdated }) => {
                 onChange={handleChange}
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#1a5695] focus:ring-2 focus:ring-blue-100 outline-none text-sm font-semibold appearance-none"
               >
-                {sources.map((v, i) => (
-                  <option key={i} value={v.id}>
+                {sources.map((v) => (
+                  <option key={v.id} value={v.id}>
                     {v.name}
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* <div>
-              <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
-                Panel Wattage
-              </label>
-
-              <input
-                type="text"
-                name="panel_wattage"
-                value={formData.panel_wattage}
-                onChange={handleChange}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#1a5695] focus:ring-2 focus:ring-blue-100 outline-none text-sm font-semibold"
-              />
-            </div> */}
-            {/* 
+            {/* PROJECT STATUS */}
             <div>
               <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
-                Number of Panels
+                Site Visited
               </label>
 
-              <input
-                type="number"
-                name="number_of_panels"
-                value={formData.number_of_panels}
+              <select
+                name="site_visited"
+                value={String(formData.site_visited)}
                 onChange={handleChange}
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#1a5695] focus:ring-2 focus:ring-blue-100 outline-none text-sm font-semibold"
-              />
-            </div> */}
+              >
+                <option value="true">Yes</option>
+                <option value="false">No</option>
+              </select>
+            </div>
 
-            {/* <div>
+            <div>
               <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
-                Number of Inverters
+                Loan Required
               </label>
 
-              <input
-                type="number"
-                name="number_of_inverters"
-                value={formData.number_of_inverters}
+              <select
+                name="loan_required"
+                value={String(formData.loan_required)}
                 onChange={handleChange}
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#1a5695] focus:ring-2 focus:ring-blue-100 outline-none text-sm font-semibold"
-              />
-            </div> */}
+              >
+                <option value="true">Yes</option>
+                <option value="false">No</option>
+              </select>
+            </div>
 
-            {/* <div>
+            <div>
               <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
-                Total Capacity (Watts)
+                Estimation Sent
               </label>
 
-              <input
-                type="number"
-                name="total_capacity"
-                value={formData.total_capacity}
+              <select
+                name="estimation_sent"
+                value={String(formData.estimation_sent)}
                 onChange={handleChange}
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#1a5695] focus:ring-2 focus:ring-blue-100 outline-none text-sm font-semibold"
-              />
-            </div> */}
-
-            {/* <div>
-              <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
-                Inverter Capacity
-              </label>
-
-              <input
-                type="text"
-                name="inverter_capacity"
-                value={formData.inverter_capacity}
-                onChange={handleChange}
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#1a5695] focus:ring-2 focus:ring-blue-100 outline-none text-sm font-semibold"
-              />
-            </div> */}
+              >
+                <option value="true">Yes</option>
+                <option value="false">No</option>
+              </select>
+            </div>
 
             {/* ADDRESS */}
             <div className="md:col-span-2">
@@ -1333,6 +1306,7 @@ const CustomerMaster = () => {
                         label="Phone Number"
                         value={lead?.contact_number}
                       />
+
                       {/* Section: System Specifications */}
                       <DataField
                         label="System Type"
@@ -1343,7 +1317,6 @@ const CustomerMaster = () => {
                         label="Panel Wattage"
                         value={lead?.panel_wattage}
                       />
-
                       <DataField
                         label="Number of Panels"
                         value={lead?.number_of_panels}
@@ -1354,17 +1327,54 @@ const CustomerMaster = () => {
                       />
                       <DataField
                         label="Panel Capacity"
-                        value={`${(lead?.total_capacity / 1000).toFixed(2)} KW`}
+                        value={
+                          lead?.total_capacity != null
+                            ? `${(lead.total_capacity / 1000).toFixed(2)} KW`
+                            : "—"
+                        }
                       />
-                      {/* New Field Added Here */}
+
                       <DataField
                         label="Inverter Capacity"
                         value={
                           lead?.inverter_capacity
-                            ? `${lead?.inverter_capacity} kW`
+                            ? `${lead.inverter_capacity} kW`
                             : "—"
                         }
                       />
+
+                      {/* Project Status */}
+                      <DataField
+                        label="Site Visited"
+                        value={
+                          lead?.site_visited == null
+                            ? "—"
+                            : lead.site_visited
+                              ? "Yes"
+                              : "No"
+                        }
+                      />
+                      <DataField
+                        label="Loan Required"
+                        value={
+                          lead?.loan_required == null
+                            ? "—"
+                            : lead.loan_required
+                              ? "Yes"
+                              : "No"
+                        }
+                      />
+                      <DataField
+                        label="Estimation Sent"
+                        value={
+                          lead?.estimation_sent == null
+                            ? "—"
+                            : lead.estimation_sent
+                              ? "Yes"
+                              : "No"
+                        }
+                      />
+
                       {/* Full Width Field */}
                       <DataField
                         label="Installation Address"

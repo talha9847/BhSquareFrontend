@@ -78,6 +78,7 @@ import TCustomerMaster from "./components/Technician/TCustomerMaster";
 import SuperCommission from "./components/Supervisor/SuperCommission";
 import FCustomerMaster from "./components/Fabricator/FCustomerMaster";
 import EstimationManager from "./components/crm/EstimationManager";
+import PhaseTypeManage from "./components/crm/PhaseTypeManage";
 import EstimationGenerator from "./components/crm/EstimationGenerator";
 import LoanPage from "./components/crm/LoanPage";
 import AgencyManager from "./components/crm/AgencyManager";
@@ -355,6 +356,14 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={["admin"]}>
                 <EstimationManager />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/phasetypes"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <PhaseTypeManage />
               </ProtectedRoute>
             }
           />
