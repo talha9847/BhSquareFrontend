@@ -428,6 +428,9 @@ const Registration = () => {
                       Capacity
                     </th>
                     <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">
+                      CS No
+                    </th>
+                    <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">
                       Status
                     </th>
                     <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-right">
@@ -454,36 +457,44 @@ const Registration = () => {
                         className="hover:bg-slate-50/80 transition-all group"
                       >
                         <td className="px-6 py-4">
-                          <p
-                            onClick={() => {
-                              navigate("/master", {
-                                state: {
-                                  customerId: item.id,
-                                  leadId: item.lead.id,
-                                },
-                              });
-                            }}
-                            className="font-bold text-slate-800 text-sm group-hover:text-[#1a5695] transition-colors cursor-pointer"
-                          >
-                            {item.lead?.customer_name}
-                          </p>
+                          <div className="flex items-center gap-3">
+                            {/* Avatar Box */}
+                            <div className="w-12 h-12 bg-blue-50 text-[#1a5695] rounded-2xl flex items-center justify-center font-black border border-blue-100 uppercase text-[15px] leading-none">
+                              {item.registration.file_generation.cs_no || "N/A"}
+                            </div>
+                            <div>
+                              <p
+                                onClick={() => {
+                                  navigate("/master", {
+                                    state: {
+                                      customerId: item.id,
+                                      leadId: item.lead.id,
+                                    },
+                                  });
+                                }}
+                                className="font-bold text-slate-800 text-sm cursor-pointer hover:text-[#1a5695] transition-colors leading-tight"
+                              >
+                                {item.lead?.customer_name}
+                              </p>
 
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <p className="text-slate-400 text-[11px] font-medium">
-                              {item.lead?.contact_number}
-                            </p>
+                              <div className="flex items-center gap-1 text-slate-400 text-[11px] mt-0.5">
+                                <span className="font-bold">
+                                  {item.lead?.contact_number}
+                                </span>
+                              </div>
+                            </div>
 
-                            {/* Small Colorful Type Badge */}
+                            {/* Colorful Type Badge */}
                             <span
                               className={`
-        text-[9px] px-1 rounded font-bold uppercase border
+        text-[9px] px-1.5 rounded font-bold uppercase border
         ${
           item.lead?.installation_type === "Residential"
-            ? "bg-blue-50 text-blue-500 border-blue-100"
+            ? "bg-blue-50 text-blue-600 border-blue-100"
             : item.lead?.installation_type === "Commercial"
-              ? "bg-purple-50 text-purple-500 border-purple-100"
+              ? "bg-purple-50 text-purple-600 border-purple-100"
               : item.lead?.installation_type === "Industrial"
-                ? "bg-amber-50 text-amber-600 border-amber-100"
+                ? "bg-amber-50 text-amber-700 border-amber-100"
                 : "bg-slate-50 text-slate-400 border-slate-100"
         }
       `}
@@ -499,6 +510,11 @@ const Registration = () => {
                         </td>
                         <td className="px-6 py-4 font-black text-[#1a5695] text-sm">
                           {(item.lead?.total_capacity / 1000).toFixed(2)} kW
+                        </td>
+                        <td className="px-6 py-4 text-center">
+                          <span className="text-[11px] font-bold text-slate-600">
+                            {item.registration?.file_generation?.cs_no || "-"}
+                          </span>
                         </td>
                         <td className="px-6 py-4 text-center">
                           <span
