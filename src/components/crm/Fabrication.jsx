@@ -13,6 +13,7 @@ import {
   UserPlus,
   ChevronRight,
   Inbox,
+  Calendar,
 } from "lucide-react";
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
@@ -39,6 +40,7 @@ const Fabrication = () => {
   const [editFormData, setEditFormData] = useState({
     customer_id: null,
     fabricator_id: "",
+    date: "",
   });
 
   const getFabricators = async () => {
@@ -76,6 +78,7 @@ const Fabrication = () => {
       ...editFormData,
       customer_id: item.customer_id,
       fabricator_id: item.fabricator_id || "",
+      date: item.date || "",
     });
     setIsFabModalOpen(true);
   };
@@ -96,6 +99,7 @@ const Fabrication = () => {
       const payload = {
         customer_id: editFormData.customer_id,
         fabricator_id: editFormData.fabricator_id,
+        date: editFormData.date,
         status: type === "finalize" ? "done" : "pending",
       };
 
@@ -194,6 +198,9 @@ const Fabrication = () => {
                         Fabricator
                       </th>
                       <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">
+                        Date
+                      </th>
+                      <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">
                         Status
                       </th>
                       <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">
@@ -283,6 +290,9 @@ const Fabrication = () => {
                               <UserPlus size={12} />
                             )}
                           </div>
+                        </td>
+                        <td className="px-6 py-4 text-center text-xs font-bold text-slate-600">
+                          {item.date || "—"}
                         </td>
                         <td className="px-6 py-4 text-center">
                           <span
@@ -378,6 +388,25 @@ const Fabrication = () => {
                     </option>
                   ))}
                 </select>
+              </div>
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 ml-2">
+                  Date
+                </label>
+                <div className="relative mt-1">
+                  <Calendar
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                    size={16}
+                  />
+                  <input
+                    type="date"
+                    className="w-full pl-10 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl font-bold outline-none focus:border-[#1a5695]"
+                    value={editFormData.date}
+                    onChange={(e) =>
+                      setEditFormData({ ...editFormData, date: e.target.value })
+                    }
+                  />
+                </div>
               </div>
               <button
                 disabled={loading}

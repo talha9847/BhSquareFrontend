@@ -757,13 +757,11 @@ const FabricationModule = ({ customerId }) => {
                     <div className="flex items-center md:justify-end gap-2 text-slate-900">
                       <Clock size={14} className="text-slate-400" />
                       <p className="text-[12px] font-black tabular-nums">
-                        {new Date(item.updated_at || item.created_at)
+                        {new Date(item.date)
                           .toLocaleDateString("en-IN", {
                             day: "2-digit",
                             month: "short",
                             year: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
                           })
                           .toUpperCase()}
                       </p>
