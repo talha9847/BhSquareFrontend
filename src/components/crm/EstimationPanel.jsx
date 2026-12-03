@@ -137,6 +137,7 @@ const EstimationPanel = ({
   const [subsidyAmount, setSubsidyAmount] = useState(0);
 
   const [phaseId, setPhaseId] = useState(1);
+  const [phaseTypes, setPhaseTypes] = useState([]);
 
   const [inputData, setInputData] = useState({
     panel_qty: 0,
@@ -156,6 +157,8 @@ const EstimationPanel = ({
   const [estimationResult, setEstimationResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [sendingWa, setSendingWa] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   // =========================================================
   // SEED FROM PROPS
@@ -168,6 +171,23 @@ const EstimationPanel = ({
   useEffect(() => setProfitPerKw(initialProfit || 0), [initialProfit]);
   useEffect(() => setDiscountPerKw(initialDiscount || 0), [initialDiscount]);
   useEffect(() => setDealerCost(initialDealerCost || 0), [initialDealerCost]);
+
+  const getPhaseTypes = async () => {
+    try {
+      const res = await axios.get("/api/estimation/getAllPhaseTypes", {
+        withCredentials: true,
+      });
+      if (res.data?.success) {
+        setPhaseTypes(res.data.data || []);
+      }
+    } catch {
+      toast.error("Failed to load phase types");
+    }
+  };
+
+  useEffect(() => {
+    getPhaseTypes();
+  }, []);
 
   // =========================================================
   // NOTIFY PARENT
@@ -426,6 +446,43 @@ const EstimationPanel = ({
     }
   };
 
+  // ---------- Auto preview: build the PDF whenever the estimate changes ----------
+  useEffect(() => {
+    if (!estimationResult) {
+      setPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return "";
+      });
+      return;
+    }
+
+    let cancelled = false;
+    setPreviewLoading(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        const blob = await buildPdfBlob();
+        if (cancelled) return;
+        const url = URL.createObjectURL(blob);
+        setPreviewUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return url;
+        });
+      } catch (err) {
+        if (!cancelled) {
+          toast.error(err.message || "Failed to create preview");
+        }
+      } finally {
+        if (!cancelled) setPreviewLoading(false);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [estimationResult, inputData, profitPerKw, discountPerKw, dealerCost]);
+
   // =========================================================
   // RENDER
   // =========================================================
@@ -532,10 +589,20 @@ const EstimationPanel = ({
                   }}
                   className="w-full mt-1.5 p-3.5 bg-slate-50 border border-slate-200 rounded-xl outline-none font-bold text-sm"
                 >
-                  <option value={1}>Residential 1 Phase</option>
-                  <option value={2}>Residential 3 Phase</option>
-                  <option value={3}>Commercial 1 Phase</option>
-                  <option value={4}>Commercial 3 Phase</option>
+                  {phaseTypes.length > 0 ? (
+                    phaseTypes.map((pt) => (
+                      <option key={pt.id} value={pt.id}>
+                        {pt.name}
+                      </option>
+                    ))
+                  ) : (
+                    <>
+                      <option value={1}>Residential 1 Phase</option>
+                      <option value={2}>Residential 3 Phase</option>
+                      <option value={3}>Commercial 1 Phase</option>
+                      <option value={4}>Commercial 3 Phase</option>
+                    </>
+                  )}
                 </select>
               </div>
             </div>
@@ -1474,6 +1541,33 @@ const EstimationPanel = ({
           </div>,
           document.body,
         )}
+
+      {/* ======================= AUTO PDF PREVIEW (inline) ======================= */}
+      {estimationResult && !downloadButtonOnly && (
+        <div className="mt-6 bg-white rounded-[24px] border border-slate-200 shadow-sm overflow-hidden print:hidden">
+          <div className="flex items-center gap-2 px-5 py-3 border-b border-slate-200 bg-slate-50">
+            <FileText size={16} className="text-slate-500" />
+            <h3 className="text-sm font-black uppercase tracking-widest text-slate-700">
+              PDF Preview
+            </h3>
+          </div>
+          <div className="bg-slate-100" style={{ height: "80vh" }}>
+            {previewLoading ? (
+              <div className="flex h-full items-center justify-center">
+                <Loader2 className="animate-spin text-slate-400" size={32} />
+              </div>
+            ) : (
+              previewUrl && (
+                <iframe
+                  src={previewUrl}
+                  title="PDF Preview"
+                  className="w-full h-full border-0"
+                />
+              )
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 };
