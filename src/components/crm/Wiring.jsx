@@ -35,6 +35,7 @@ const Wiring = () => {
   const [technicians, setTechnicians] = useState([]);
   const [activeItem, setActiveItem] = useState(null);
   const [selectedTechId, setSelectedTechId] = useState("");
+  const [selectedDate, setSelectedDate] = useState("");
 
   const getWiring = async () => {
     setTableLoading(true);
@@ -72,12 +73,14 @@ const Wiring = () => {
     }
     setActiveItem(item);
     setSelectedTechId(item.technician_id || "");
+    setSelectedDate(item.technician_date || "");
     setIsTechModalOpen(true);
   };
 
   const handleAssignTechnician = async (e) => {
     e.preventDefault();
     if (!selectedTechId) return toast.warning("Please select a technician");
+    if (!selectedDate) return toast.warning("Please select a date");
 
     setBtnLoading(true);
     try {
@@ -85,6 +88,7 @@ const Wiring = () => {
         `/api/wiring/updateTechni/${activeItem.wiring_id}`,
         {
           technician_id: selectedTechId,
+          technician_date: selectedDate,
         },
         { withCredentials: true },
       );
@@ -177,6 +181,9 @@ const Wiring = () => {
                       <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">
                         Technician
                       </th>
+                      <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                        Date
+                      </th>
                       <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">
                         Status
                       </th>
@@ -264,6 +271,12 @@ const Wiring = () => {
                                 />
                               )}
                             </div>
+                          </td>
+
+                          <td className="px-6 py-4 text-[11px] font-bold text-slate-500">
+                            {item.date
+                              ? new Date(item.date).toLocaleDateString()
+                              : "-"}
                           </td>
 
                           <td className="px-6 py-4 text-center">
@@ -364,6 +377,18 @@ const Wiring = () => {
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">
+                    Date
+                  </label>
+                  <input
+                    type="date"
+                    value={selectedDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3.5 text-sm font-bold outline-none focus:border-[#1a5695] transition-all"
+                  />
                 </div>
 
                 <button

@@ -819,23 +819,39 @@ const WiringModule = ({ customerId }) => {
 
   return (
     <div className="crm-surface bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-in fade-in duration-500">
-      {/* HEADER: UPDATED WITH TECHNICIAN NAME */}
+      {/* HEADER: UPDATED WITH TECHNICIAN NAME & DATE */}
       <div className="px-8 py-6 border-b border-slate-100 flex justify-between items-start bg-white">
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-3">
             <Zap size={18} className="text-[#1a5695]" />
             <h3 className="text-[12px] font-black uppercase tracking-[0.15em] text-slate-800">
               Wiring & Electrical Specs
             </h3>
           </div>
-          {/* Technician Info Label */}
-          <div className="flex items-center gap-1.5 ml-7">
-            <span className="text-[9px] font-black text-slate-300 uppercase tracking-widest">
-              Technician:
-            </span>
-            <span className="text-[10px] font-bold text-slate-600 uppercase tracking-tight">
-              {wiringData?.technician_name || "Unassigned"}
-            </span>
+
+          {/* Technician & Date Info Row */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 ml-7">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[9px] font-black text-slate-300 uppercase tracking-widest">
+                Technician:
+              </span>
+              <span className="text-[10px] font-bold text-slate-600 uppercase tracking-tight">
+                {wiringData?.technician_name || "Unassigned"}
+              </span>
+            </div>
+
+            <span className="text-slate-200 text-[10px]">•</span>
+
+            {/* Date Label */}
+            <div className="flex items-center gap-1.5">
+              <Calendar size={10} className="text-slate-400" />
+              <span className="text-[9px] font-black text-slate-300 uppercase tracking-widest">
+                Date:
+              </span>
+              <span className="text-[10px] font-bold text-slate-600 uppercase tracking-tight">
+                {wiringData?.date}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -869,9 +885,9 @@ const WiringModule = ({ customerId }) => {
                   className="w-10 h-10 rounded-xl border border-slate-100 flex items-center justify-center shadow-sm transition-transform group-hover:scale-105"
                   style={{
                     backgroundColor:
-                      item.color.toLowerCase() === "white"
+                      item.color?.toLowerCase() === "white"
                         ? "#f8fafc"
-                        : item.color.toLowerCase(),
+                        : item.color?.toLowerCase(),
                     boxShadow: `inset 0 0 0 1px rgba(0,0,0,0.05)`,
                   }}
                 >
@@ -879,7 +895,7 @@ const WiringModule = ({ customerId }) => {
                     size={16}
                     className={
                       ["black", "blue", "red"].includes(
-                        item.color.toLowerCase(),
+                        item.color?.toLowerCase(),
                       )
                         ? "text-white/70"
                         : "text-slate-400"
