@@ -816,7 +816,6 @@ const EstimationPanel = ({
                 </div>
 
                 <div>
-                  {netCost}
                   <Field
                     label="After Subsidy"
                     type="text"
