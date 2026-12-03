@@ -215,26 +215,58 @@ const LoanModule = ({ customerId }) => {
       accentColor="text-indigo-600"
     >
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-8 mb-10">
-        <DataField label="Bank Name" value={loan.bank_name} />
+        <DataField label="Bank Name" value={loan.bank_name || "—"} />
+
         <div className="flex flex-col">
           <p className="text-[9px] font-black uppercase tracking-[0.15em] mb-2 text-slate-400">
             Application Status
           </p>
           <span
-            className={`self-start px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider ${loan.is_applied ? "bg-indigo-50 text-indigo-700 border border-indigo-100" : "bg-slate-100 text-slate-400"}`}
+            className={`self-start px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider ${
+              loan.is_applied
+                ? "bg-indigo-50 text-indigo-700 border border-indigo-100"
+                : "bg-slate-100 text-slate-400"
+            }`}
           >
             {loan.is_applied ? "Applied" : "Not Applied"}
           </span>
         </div>
+
         <DataField
           label="Estimated Amount"
-          value={`₹${loan.estimated?.toLocaleString()}`}
+          value={
+            loan.estimated != null
+              ? `₹${Number(loan.estimated).toLocaleString("en-IN")}`
+              : "—"
+          }
         />
+
         <DataField
           label="Sanctioned Amount"
-          value={`₹${loan.loan_amount?.toLocaleString()}`}
+          value={
+            loan.loan_amount != null
+              ? `₹${Number(loan.loan_amount).toLocaleString("en-IN")}`
+              : "—"
+          }
         />
+
+        <DataField
+          label="Interest Rate"
+          value={loan.interest_rate != null ? `${loan.interest_rate}%` : "—"}
+        />
+
+        <div className="flex flex-col sm:col-span-2">
+          <p className="text-[9px] font-black uppercase tracking-[0.15em] mb-2 text-slate-400">
+            Bank Remarks
+          </p>
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
+            <p className="text-sm font-medium text-slate-700 leading-relaxed whitespace-pre-wrap">
+              {loan.bank_remarks || "No bank remarks available"}
+            </p>
+          </div>
+        </div>
       </div>
+
       {loan.documents?.length > 0 && (
         <div className="pt-8 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
           {loan.documents.map((doc) => (
@@ -570,7 +602,7 @@ const DispatchModule = ({ customerId }) => {
                   <div className="flex items-center md:justify-end gap-2 text-slate-900">
                     <Calendar size={14} className="text-slate-400" />
                     <p className="text-[12px] font-black tabular-nums">
-                      {new Date(item.created_at)
+                      {new Date(item.date)
                         .toLocaleDateString("en-IN", {
                           day: "2-digit",
                           month: "short",

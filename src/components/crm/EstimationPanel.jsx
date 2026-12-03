@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { use, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import axios from "axios";
 import html2canvas from "html2canvas-pro";
@@ -138,7 +138,7 @@ const EstimationPanel = ({
 
   const [phaseId, setPhaseId] = useState(1);
   const [phaseTypes, setPhaseTypes] = useState([]);
-
+  const [afterSubsidy, setAfterSubsidy] = useState(0);
   const [inputData, setInputData] = useState({
     panel_qty: 0,
     panel_wattage: 0,
@@ -211,7 +211,7 @@ const EstimationPanel = ({
   const kw =
     (Number(inputData.panel_qty) * Number(inputData.panel_wattage)) / 1000 || 0;
   const grandTotalBase = Number(estimationResult?.grand_total) || 0;
-  const subsidy = Number(estimationResult?.subsidy_amount) || 0;
+  const subsidy = Number(subsidyAmount) || 0;
   const dealerTotal = kw * (Number(dealerCost) || 0);
   const profitTotal = kw * (Number(profitPerKw) || 0);
   const discountTotal = kw * (Number(discountPerKw) || 0);
@@ -245,7 +245,6 @@ const EstimationPanel = ({
   const handleGenerateEstimation = async (e) => {
     e.preventDefault();
     setLoading(true);
-
 
     try {
       const response = await axios.post(
@@ -481,7 +480,14 @@ const EstimationPanel = ({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [estimationResult, inputData, profitPerKw, discountPerKw, dealerCost]);
+  }, [
+    estimationResult,
+    inputData,
+    profitPerKw,
+    discountPerKw,
+    dealerCost,
+    subsidyAmount,
+  ]);
 
   // =========================================================
   // RENDER
@@ -810,6 +816,7 @@ const EstimationPanel = ({
                 </div>
 
                 <div>
+                  {netCost}
                   <Field
                     label="After Subsidy"
                     type="text"
@@ -1241,10 +1248,7 @@ const EstimationPanel = ({
                         Govt Subsidy Benefit
                       </p>
                       <p className="text-[16px] font-extrabold text-amber-700 mt-0.5">
-                        ₹
-                        {formatCurrency(
-                          estimationResult.subsidy_amount || 78000,
-                        )}
+                        ₹{formatCurrency(subsidyAmount)}
                       </p>
                       <p className="text-[6.5px] text-amber-800">
                         Estimated Benefit

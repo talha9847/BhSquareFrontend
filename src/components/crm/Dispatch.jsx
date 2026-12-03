@@ -13,6 +13,7 @@ import {
   Check,
   Users,
   Car,
+  Calendar,
   Inbox, // Added for the empty state
 } from "lucide-react";
 import Navbar from "./Navbar";
@@ -36,6 +37,7 @@ const Dispatch = () => {
     driver_id: "",
     car_id: "",
     status: "done",
+    date: "",
   });
 
   const getStatusStyle = (status) => {
@@ -74,6 +76,7 @@ const Dispatch = () => {
       driver_id: d.driver_id || "",
       car_id: d.car_id || "",
       status: "done",
+      date: d.date || "",
     });
     setIsModalOpen(true);
   };
@@ -449,6 +452,20 @@ const Dispatch = () => {
                       </option>
                     ))}
                   </select>
+                </div>
+                <div className="relative">
+                  <Calendar
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                    size={16}
+                  />
+                  <input
+                    type="date"
+                    className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:bg-white outline-none text-sm font-bold"
+                    value={formData.date}
+                    onChange={(e) =>
+                      setFormData({ ...formData, date: e.target.value })
+                    }
+                  />
                 </div>
               </div>
               <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-100 flex items-center justify-between">
