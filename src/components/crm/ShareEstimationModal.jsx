@@ -3,7 +3,7 @@ import { X, Zap } from "lucide-react";
 import EstimationPanel from "./EstimationPanel";
 
 const ShareEstimationModal = ({ open, lead, whatsappNumber, onClose }) => {
-  const [estimationResult, setEstimationResult] = useState(null);
+  const [, setEstimationResult] = useState(null);
 
   if (!open) return null;
 
@@ -51,6 +51,7 @@ const ShareEstimationModal = ({ open, lead, whatsappNumber, onClose }) => {
             initialData={initialData}
             onResultChange={setEstimationResult}
             showDownload
+            showHeading={false}
             // removed downloadButtonOnly so the WhatsApp button shows up!
           />
         </div>

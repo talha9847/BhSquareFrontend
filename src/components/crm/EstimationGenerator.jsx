@@ -1,13 +1,12 @@
-import React, { useState } from "react";
+import { useState } from "react";
+import { Database } from "lucide-react";
+import { Link } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Navbar from "./Navbar";
-import { useNavigate } from "react-router-dom";
 import EstimationPanel from "./EstimationPanel";
 
 const EstimationGenerator = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const navigate = useNavigate();
-
   return (
     <div className="crm-shell min-h-screen bg-slate-50 flex">
       <div className="no-print">
@@ -24,17 +23,24 @@ const EstimationGenerator = () => {
         </div>
 
         <main className="crm-main p-4 lg:p-8 space-y-6 text-slate-800 print:p-0 print:m-0">
-          <div className="flex justify-end print:hidden">
-            <button
-              onClick={() => navigate("/estimationmanage")}
-              className="flex items-center gap-2 px-5 py-2.5 bg-[#1a5695] text-white rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-[#144477] transition-all"
-            >
+          <header className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end print:hidden">
+            <div>
+              <p className="mb-2 flex items-center gap-2 text-[11px] font-extrabold tracking-[0.13em] text-(--crm-primary) uppercase">
+                <span className="h-0.5 w-4 rounded-full bg-(--crm-accent)" aria-hidden="true" />
+                Solar estimation
+              </p>
+              <h1 className="text-3xl leading-tight font-semibold lg:text-4xl">System Estimation Calculator</h1>
+              <p className="mt-2 text-sm text-(--crm-muted)">
+                Configure a solar system and calculate its bill of materials.
+              </p>
+            </div>
+            <Link to="/estimationmanage" className="crm-btn crm-btn--secondary shrink-0">
+              <Database size={15} aria-hidden="true" />
               Manage Data
-            </button>
-          </div>
+            </Link>
+          </header>
 
-          {/* This renders your entire form, A4 template, and share buttons */}
-          <EstimationPanel showDownload />
+          <EstimationPanel showDownload showHeading={false} />
         </main>
       </div>
     </div>

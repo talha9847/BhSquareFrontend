@@ -1,11 +1,10 @@
-import React, { use, useCallback, useEffect, useRef, useState } from "react";
+import { createElement, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import axios from "axios";
 import html2canvas from "html2canvas-pro";
 import { jsPDF } from "jspdf";
 import {
-  Zap,
-  Calculator,
+  ArrowRight,
   Loader2,
   Layers,
   FileText,
@@ -13,8 +12,18 @@ import {
   Package,
   Download,
   MessageCircle,
+  Calculator,
+  Check,
+  Grid2X2,
+  SlidersHorizontal,
+  UserRound,
+  Zap,
+  AlertCircle,
+  ArrowDown,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import Button from "../ui/Button";
+import { Field as CrmField, Select } from "../ui/Field";
 
 // =========================================================
 // HELPERS
@@ -94,22 +103,80 @@ const captureTemplate = (el) =>
     },
   });
 
-const Field = ({ label, className = "bg-slate-50", ...props }) => (
-  <div>
-    <label className="text-[10px] font-black uppercase text-slate-400 ml-1 tracking-widest">
-      {label}
-    </label>
-    <input
-      {...props}
-      className={`w-full mt-1.5 p-3.5 border border-slate-200 rounded-xl outline-none font-bold text-sm ${className}`}
-    />
-  </div>
-);
+const noSpinner =
+  "[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none";
 
-const SectionTitle = ({ children }) => (
-  <h3 className="text-xs font-black uppercase tracking-widest text-[#1a5695] mb-3">
-    {children}
-  </h3>
+const Field = ({
+  label,
+  className = "",
+  fieldClassName = "",
+  prefix,
+  suffix,
+  hint,
+  readOnly = false,
+  ...props
+}) => {
+  const id = useId();
+  const describedBy = [
+    (prefix || suffix) && `${id}-unit`,
+    hint && `${id}-hint`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return (
+    <CrmField id={id} label={label} required={props.required} className={fieldClassName}>
+      <div className={`crm-input-wrap ${prefix ? "has-icon" : ""}`}>
+        {prefix && (
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 flex w-9 items-center justify-center text-sm text-slate-500">
+            {prefix}
+          </span>
+        )}
+        <input
+          {...props}
+          id={id}
+          aria-describedby={describedBy || undefined}
+          readOnly={readOnly}
+          className={`crm-input ${suffix ? "pr-12!" : ""} ${className}`}
+        />
+        {suffix && (
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium text-slate-500">
+            {suffix}
+          </span>
+        )}
+      </div>
+      {(prefix || suffix) && (
+        <span id={`${id}-unit`} className="sr-only">
+          {prefix}
+          {suffix}
+        </span>
+      )}
+      {hint && (
+        <p id={`${id}-hint`} className="text-xs leading-relaxed text-slate-600 tabular-nums">
+          {hint}
+        </p>
+      )}
+    </CrmField>
+  );
+};
+
+const EstimationSection = ({ id, number, title, description, children }) => (
+  <section
+    id={id}
+    tabIndex={-1}
+    className="crm-surface scroll-mt-24 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--crm-primary)"
+  >
+    <div className="flex items-center gap-3 rounded-t-2xl border-b border-slate-100 bg-slate-50/70 px-4 py-4 @md:px-6">
+      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl border border-blue-100 bg-blue-50/60 text-xs font-extrabold text-(--crm-primary) tabular-nums">
+        {number}
+      </span>
+      <div>
+        <h3 className="font-display text-lg leading-tight font-semibold text-(--crm-ink)">{title}</h3>
+        <p className="mt-0.5 text-xs leading-relaxed text-(--crm-muted)">{description}</p>
+      </div>
+    </div>
+    <div className="min-w-0 px-4 py-5 @md:px-6 @md:py-6">{children}</div>
+  </section>
 );
 
 // =========================================================
@@ -125,8 +192,12 @@ const EstimationPanel = ({
   onRegisterActions,
   showDownload = true,
   downloadButtonOnly = false,
+  showHeading = true,
 }) => {
   const printRef = useRef(null);
+  const sectionId = useId();
+  const [activeSection, setActiveSection] = useState("customer");
+  const [calculationError, setCalculationError] = useState("");
 
   const [inverterRate, setInverterRate] = useState(0);
   const [profitPerKw, setProfitPerKw] = useState(initialProfit);
@@ -138,7 +209,6 @@ const EstimationPanel = ({
 
   const [phaseId, setPhaseId] = useState(1);
   const [phaseTypes, setPhaseTypes] = useState([]);
-  const [afterSubsidy, setAfterSubsidy] = useState(0);
   const [inputData, setInputData] = useState({
     panel_qty: 0,
     panel_wattage: 0,
@@ -155,6 +225,13 @@ const EstimationPanel = ({
 
   const totalKw = (inputData.panel_wattage * inputData.panel_qty) / 1000;
   const [estimationResult, setEstimationResult] = useState(null);
+  const [calculatedFrom, setCalculatedFrom] = useState(null);
+  const materialsNeedUpdate =
+    calculatedFrom &&
+    (Object.keys(inputData).some(
+      (key) => !Object.is(calculatedFrom.inputData[key], inputData[key]),
+    ) ||
+      String(calculatedFrom.phaseId) !== String(phaseId));
   const [loading, setLoading] = useState(false);
   const [sendingWa, setSendingWa] = useState(false);
   const [previewUrl, setPreviewUrl] = useState("");
@@ -221,6 +298,9 @@ const EstimationPanel = ({
   const payable = grossCost - discountTotal; // after discount
   const netCost = payable - subsidy; // after subsidy
 
+  const pricingTotal = materialCost + profitAfterDis + dealerCost * totalKw;
+  const afterSubsidyTotal = pricingTotal - subsidyAmount;
+
   // =========================================================
   // HANDLERS
   // =========================================================
@@ -244,6 +324,7 @@ const EstimationPanel = ({
 
   const handleGenerateEstimation = async (e) => {
     e.preventDefault();
+    setCalculationError("");
     setLoading(true);
 
     try {
@@ -253,14 +334,18 @@ const EstimationPanel = ({
       );
       if (response.data?.success) {
         setEstimationResult(response.data.data);
+        setCalculatedFrom({ inputData, phaseId });
         response.data.data.items?.forEach((i) => {
           if (i.name === "INVERTER") setInverterRate(i.price);
         });
         setSubsidyAmount(response.data.data.subsidy_amount);
         setMaterialCost(response.data.data.grand_total);
+      } else {
+        setCalculationError("The estimate could not be calculated. Check the system details and try again.");
       }
     } catch (error) {
       console.error("API Error:", error);
+      setCalculationError("Could not reach the estimator. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -527,25 +612,41 @@ const EstimationPanel = ({
       `}</style>
 
       {/* ======================= FORM ======================= */}
-      <div className="bg-white rounded-[24px] p-6 border border-slate-200 shadow-sm print:hidden">
-        <div className="flex items-start justify-between gap-4 mb-6">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-amber-500 text-white rounded-xl shadow-sm">
-              <Zap size={20} />
-            </div>
-            <div>
-              <h2 className="text-lg font-black uppercase tracking-tight text-slate-800">
-                System Estimation Calculator
-              </h2>
-            </div>
-          </div>
-        </div>
+      <div className="@container min-w-0 print:hidden">
+        {showHeading && (
+          <h2 className="mb-4 font-display text-2xl font-semibold tracking-tight text-(--crm-ink)">
+            System Estimation Calculator
+          </h2>
+        )}
 
-        <form onSubmit={handleGenerateEstimation} className="space-y-6">
+        <nav aria-label="Jump to estimate section" className="mb-4 flex flex-wrap gap-1.5">
+          {[
+            ["customer", "Customer", UserRound],
+            ["system", "System", Grid2X2],
+            ["pricing", "Pricing", SlidersHorizontal],
+            ["summary", "Summary", Calculator],
+          ].map(([section, label, icon]) => (
+            <a
+              key={section}
+              href={`#${sectionId}-${section}`}
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-(--crm-primary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--crm-primary)"
+            >
+              {createElement(icon, { size: 14, "aria-hidden": true })}
+              {label}
+            </a>
+          ))}
+        </nav>
+
+        <form onSubmit={handleGenerateEstimation} className="grid items-start gap-5 @5xl:grid-cols-[minmax(0,1fr)_19rem]">
+          <div className="crm-surface min-w-0 divide-y divide-slate-100 rounded-[1.25rem]">
           {/* Customer Details */}
-          <div>
-            <SectionTitle>Customer Details</SectionTitle>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <EstimationSection
+            id={`${sectionId}-customer`}
+            number="01"
+            title="Customer details"
+            description="Contact details and connection type."
+          >
+            <div className="grid grid-cols-1 gap-x-5 gap-y-4 @xl:grid-cols-2">
               <Field
                 label="Customer Name"
                 type="text"
@@ -554,73 +655,72 @@ const EstimationPanel = ({
                 onChange={handleInputChange}
               />
               <Field
+                label="Customer Mobile"
+                type="text"
+                inputMode="tel"
+                name="customer_mobile"
+                value={inputData.customer_mobile}
+                onChange={handleInputChange}
+              />
+              <Select
+                id={`${sectionId}-customer-type`}
+                label="Customer Type"
+                name="customer_type"
+                required
+                value={inputData.customer_type}
+                onChange={handleInputChange}
+              >
+                <option value="Residential">Residential</option>
+                <option value="Commercial">Commercial</option>
+                <option value="Industrial">Industrial</option>
+              </Select>
+              <Select
+                id={`${sectionId}-phase-type`}
+                label="Phase Type"
+                name="phase_type"
+                required
+                onChange={(e) => {
+                  setPhaseId(e.target.value);
+                }}
+              >
+                {phaseTypes.length > 0 ? (
+                  phaseTypes.map((pt) => (
+                    <option key={pt.id} value={pt.id}>
+                      {pt.name}
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value={1}>Residential 1 Phase</option>
+                    <option value={2}>Residential 3 Phase</option>
+                    <option value={3}>Commercial 1 Phase</option>
+                    <option value={4}>Commercial 3 Phase</option>
+                  </>
+                )}
+              </Select>
+              <Field
                 label="Customer Address"
+                fieldClassName="@xl:col-span-2"
                 type="text"
                 name="customer_address"
                 value={inputData.customer_address}
                 onChange={handleInputChange}
               />
-              <Field
-                label="Customer Mobile"
-                type="text"
-                name="customer_mobile"
-                value={inputData.customer_mobile}
-                onChange={handleInputChange}
-              />
-              <div>
-                <label className="text-[10px] font-black uppercase text-slate-400 ml-1 tracking-widest">
-                  Customer Type
-                </label>
-                <select
-                  name="customer_type"
-                  required
-                  value={inputData.customer_type}
-                  onChange={handleInputChange}
-                  className="w-full mt-1.5 p-3.5 bg-slate-50 border border-slate-200 rounded-xl outline-none font-bold text-sm"
-                >
-                  <option value="Residential">Residential</option>
-                  <option value="Commercial">Commercial</option>
-                  <option value="Industrial">Industrial</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-[10px] font-black uppercase text-slate-400 ml-1 tracking-widest">
-                  Customer Type
-                </label>
-                <select
-                  name="phase_type"
-                  required
-                  onChange={(e) => {
-                    setPhaseId(e.target.value);
-                  }}
-                  className="w-full mt-1.5 p-3.5 bg-slate-50 border border-slate-200 rounded-xl outline-none font-bold text-sm"
-                >
-                  {phaseTypes.length > 0 ? (
-                    phaseTypes.map((pt) => (
-                      <option key={pt.id} value={pt.id}>
-                        {pt.name}
-                      </option>
-                    ))
-                  ) : (
-                    <>
-                      <option value={1}>Residential 1 Phase</option>
-                      <option value={2}>Residential 3 Phase</option>
-                      <option value={3}>Commercial 1 Phase</option>
-                      <option value={4}>Commercial 3 Phase</option>
-                    </>
-                  )}
-                </select>
-              </div>
             </div>
-          </div>
+          </EstimationSection>
 
           {/* Panel Details */}
-          <div>
-            <SectionTitle>Panel Details</SectionTitle>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
+          <EstimationSection
+            id={`${sectionId}-system`}
+            number="02"
+            title="System configuration"
+            description="Specify the solar array and inverter."
+          >
+            <h4 className="mb-3 font-display text-sm font-semibold text-(--crm-ink)">Solar panels</h4>
+            <div className="grid grid-cols-1 gap-x-5 gap-y-4 @xl:grid-cols-2">
               <Field
                 label="Panel Brand"
-                className="bg-slate-50 uppercase"
+                className="uppercase"
                 type="text"
                 name="panel_brand"
                 required
@@ -628,7 +728,8 @@ const EstimationPanel = ({
                 onChange={handleInputChange}
               />
               <Field
-                label="Panel Wattage (Wp)"
+                label="Panel Wattage"
+                suffix="Wp"
                 type="text"
                 inputMode="numeric"
                 name="panel_wattage"
@@ -638,6 +739,7 @@ const EstimationPanel = ({
               />
               <Field
                 label="Panel Quantity"
+                suffix="Pcs"
                 type="text"
                 inputMode="numeric"
                 name="panel_qty"
@@ -646,23 +748,22 @@ const EstimationPanel = ({
                 onChange={handleInputChange}
               />
               <Field
-                label="Rate Per Watt (₹)"
+                label="Rate Per Watt"
+                prefix="₹"
+                suffix="/W"
                 type="number"
+                className={noSpinner}
                 name="panel_rate_per_watt"
                 required
                 value={inputData.panel_rate_per_watt}
                 onChange={handleInputChange}
               />
             </div>
-          </div>
-
-          {/* Inverter Details */}
-          <div>
-            <SectionTitle>Inverter Details</SectionTitle>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <h4 className="mt-5 mb-3 border-t border-slate-100 pt-4 font-display text-sm font-semibold text-(--crm-ink)">Inverter</h4>
+            <div className="grid grid-cols-1 gap-x-5 gap-y-4 @xl:grid-cols-2 @3xl:grid-cols-3">
               <Field
                 label="Inverter Brand"
-                className="bg-slate-50 uppercase"
+                className="uppercase"
                 type="text"
                 name="inverter_brand"
                 required
@@ -670,202 +771,175 @@ const EstimationPanel = ({
                 onChange={handleInputChange}
               />
               <Field
-                label="Inverter Wattage (kW)"
+                label="Inverter Wattage"
+                suffix="kW"
                 type="number"
+                className={noSpinner}
                 name="inverter_wattage"
                 required
                 value={inputData.inverter_wattage}
                 onChange={handleInputChange}
               />
               <Field
-                label="Inverter Rate (₹)"
-                className="bg-slate-100"
+                label="Inverter Rate"
+                prefix="₹"
                 type="text"
                 readOnly
                 value={formatCurrency(inverterRate)}
+                hint="Set when you calculate materials."
               />
             </div>
-          </div>
+          </EstimationSection>
 
           {/* Pricing */}
-          <div>
-            <SectionTitle>Pricing Details</SectionTitle>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div>
-                <Field
-                  label="Profit Per kW (₹)"
-                  type="text"
-                  inputMode="numeric"
-                  value={profitPerKw}
-                  onChange={(e) => {
-                    const newProfit = Number(e.target.value);
-                    setProfitPerKw(newProfit);
+          <EstimationSection
+            id={`${sectionId}-pricing`}
+            number="03"
+            title="Pricing adjustments"
+            description="Profit, discount, dealer cost, and subsidy."
+          >
+            <div className="grid grid-cols-1 gap-x-5 gap-y-4 @xl:grid-cols-2">
+              <Field
+                label="Profit Per kW"
+                prefix="₹"
+                suffix="/kW"
+                type="text"
+                inputMode="numeric"
+                value={profitPerKw}
+                onChange={(e) => {
+                  const newProfit = Number(e.target.value);
+                  setProfitPerKw(newProfit);
 
-                    const kw = Number(totalKw) || 0;
-                    const disc = Number(discountPerKw) || 0;
-                    setProfitAfterDis(kw * newProfit - kw * disc);
-                  }}
-                />
-                <div>
-                  {formatCurrency(profitPerKw)} * {totalKw} ={" "}
-                  {totalKw * profitPerKw}
-                </div>
-              </div>
-              <div>
-                <Field
-                  label="Discount Per kW (₹)"
-                  type="text"
-                  inputMode="numeric"
-                  value={discountPerKw}
-                  onChange={(e) => {
-                    const newDiscount = Number(e.target.value);
-                    setDiscountPerKw(newDiscount);
+                  const kw = Number(totalKw) || 0;
+                  const disc = Number(discountPerKw) || 0;
+                  setProfitAfterDis(kw * newProfit - kw * disc);
+                }}
+                hint={`₹${formatCurrency(profitPerKw)}/kW × ${Number(
+                  kw.toFixed(2),
+                )} kW = ₹${formatCurrency(Number(profitPerKw) * kw)}`}
+              />
+              <Field
+                label="Discount Per kW"
+                prefix="₹"
+                suffix="/kW"
+                type="text"
+                inputMode="numeric"
+                value={discountPerKw}
+                onChange={(e) => {
+                  const newDiscount = Number(e.target.value);
+                  setDiscountPerKw(newDiscount);
 
-                    const kw = Number(totalKw) || 0;
-                    const profit = Number(profitPerKw) || 0;
-                    setProfitAfterDis(kw * profit - kw * newDiscount);
-                  }}
-                />
-                <div>
-                  {formatCurrency(discountPerKw)} * {totalKw} ={" "}
-                  {totalKw * discountPerKw}
-                </div>
-              </div>
-              <div>
-                <Field
-                  label="Dealer Cost (₹/kW)"
-                  className="bg-slate-100"
-                  type="text"
-                  inputMode="numeric"
-                  value={dealerCost}
-                  onChange={(e) => setDealerCost(e.target.value)}
-                />
-
-                <div>
-                  {formatCurrency(dealerCost)} * {totalKw} ={" "}
-                  {dealerCost * totalKw}
-                </div>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div>
-                <Field
-                  label="Total Profit After Discount"
-                  type="text"
-                  value={formatCurrency(profitAfterDis)}
-                  readOnly
-                />
-                <div>
-                  {formatCurrency(profitAfterDis / totalKw)} * {totalKw} ={" "}
-                  {formatCurrency(profitAfterDis)}
-                </div>
-              </div>
-
-              <div>
-                <Field
-                  label="Material Cost"
-                  type="text"
-                  value={formatCurrency(materialCost)}
-                  readOnly
-                />
-
-                <div>
-                  {formatCurrency(materialCost / totalKw)} * {totalKw} ={" "}
-                  {formatCurrency(materialCost)}
-                </div>
-              </div>
-              <div>
-                <Field
-                  label="Total Amount"
-                  type="text"
-                  value={formatCurrency(
-                    materialCost + profitAfterDis + dealerCost * totalKw,
-                  )}
-                  readOnly
-                />
-
-                <div>
-                  {formatCurrency(
-                    (materialCost + profitAfterDis + dealerCost * totalKw) /
-                      totalKw,
-                  )}{" "}
-                  * {totalKw} ={" "}
-                  {formatCurrency(
-                    materialCost + profitAfterDis + dealerCost * totalKw,
-                  )}
-                </div>
-              </div>
+                  const kw = Number(totalKw) || 0;
+                  const profit = Number(profitPerKw) || 0;
+                  setProfitAfterDis(kw * profit - kw * newDiscount);
+                }}
+                hint={`₹${formatCurrency(discountPerKw)}/kW × ${Number(
+                  kw.toFixed(2),
+                )} kW = ₹${formatCurrency(Number(discountPerKw) * kw)}`}
+              />
+              <Field
+                label="Dealer Cost"
+                prefix="₹"
+                suffix="/kW"
+                type="text"
+                inputMode="numeric"
+                value={dealerCost}
+                onChange={(e) => setDealerCost(e.target.value)}
+                hint={`₹${formatCurrency(dealerCost)}/kW × ${Number(
+                  kw.toFixed(2),
+                )} kW = ₹${formatCurrency((Number(dealerCost) || 0) * kw)}`}
+              />
+              <Field
+                label="Subsidy"
+                prefix="₹"
+                type="text"
+                inputMode="decimal"
+                value={subsidyAmount}
+                onChange={(e) => {
+                  setSubsidyAmount(e.target.value);
+                }}
+                hint={`₹${formatCurrency(
+                  kw > 0 ? subsidy / kw : 0,
+                )}/kW × ${Number(kw.toFixed(2))} kW = ₹${formatCurrency(
+                  subsidy,
+                )}`}
+              />
             </div>
 
-            <div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <div>
-                  <Field
-                    label="Subsidy"
-                    type="text"
-                    value={subsidyAmount}
-                    onChange={(e) => {
-                      setSubsidyAmount(e.target.value);
-                    }}
-                  />
-
-                  <div>
-                    {formatCurrency(subsidyAmount / totalKw)} * {totalKw} ={" "}
-                    {formatCurrency(subsidyAmount)}
-                  </div>
-                </div>
-
-                <div>
-                  <Field
-                    label="After Subsidy"
-                    type="text"
-                    value={formatCurrency(
-                      Number(
-                        materialCost +
-                          profitAfterDis +
-                          dealerCost * totalKw -
-                          subsidyAmount,
-                      ),
-                    )}
-                    readOnly
-                  />
-
-                  <div>
-                    {formatCurrency(
-                      (materialCost +
-                        profitAfterDis +
-                        dealerCost * totalKw -
-                        subsidyAmount) /
-                        totalKw,
-                    )}{" "}
-                    * {totalKw} ={" "}
-                    {formatCurrency(
-                      materialCost +
-                        profitAfterDis +
-                        dealerCost * totalKw -
-                        subsidyAmount,
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
+          </EstimationSection>
           </div>
 
-          <div className="flex justify-end pt-1">
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex items-center gap-2 px-6 py-3 bg-[#1a5695] text-white rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-[#144477] disabled:opacity-50"
-            >
-              {loading ? (
-                <Loader2 className="animate-spin" size={16} />
-              ) : (
-                <>
-                  <Calculator size={16} /> Calculate Bill of Materials
-                </>
+          <aside id={`${sectionId}-summary`} tabIndex={-1} aria-label="Estimate summary" className="crm-surface min-w-0 scroll-mt-24 overflow-hidden rounded-[1.25rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--crm-primary) @5xl:sticky @5xl:top-20">
+            <div className="bg-(--crm-primary-deep) px-5 py-5 text-white">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-display text-lg font-semibold">Estimate summary</h3>
+                <span className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[10px] font-bold text-blue-50">
+                  {estimationResult && !materialsNeedUpdate && <Check size={12} aria-hidden="true" />}
+                  {materialsNeedUpdate ? "Recalculate" : estimationResult ? "Materials calculated" : "Draft"}
+                </span>
+              </div>
+              <dl>
+                <dt className="text-xs font-semibold text-blue-100">System capacity</dt>
+                <dd className="mt-1 font-display text-4xl leading-none font-semibold tracking-tight tabular-nums">
+                  {Number(kw.toFixed(2))} <span className="text-base font-medium text-blue-100">kW</span>
+                </dd>
+              </dl>
+              <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2 border-t border-white/20 pt-4">
+                <div className="rounded-lg bg-white/10 p-2.5">
+                  <span className="flex items-center gap-1.5 text-[11px] text-blue-100">
+                    <Grid2X2 size={13} aria-hidden="true" /> Array
+                  </span>
+                  <p className="mt-1 text-xs font-semibold tabular-nums">
+                    {inputData.panel_qty || 0} × {inputData.panel_wattage || 0} Wp
+                  </p>
+                </div>
+                <ArrowRight size={13} aria-hidden="true" className="self-center text-blue-200" />
+                <div className="rounded-lg bg-white/10 p-2.5">
+                  <span className="flex items-center gap-1.5 text-[11px] text-blue-100">
+                    <Zap size={13} aria-hidden="true" /> Inverter
+                  </span>
+                  <p className="mt-1 text-xs font-semibold tabular-nums">
+                    {inputData.inverter_wattage || 0} kW
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-5 pt-2">
+              <dl className="divide-y divide-slate-100">
+                {[
+                  ["Total profit after discount", profitAfterDis],
+                  ["Material cost", materialCost],
+                  ["Total before subsidy", pricingTotal],
+                ].map(([label, value]) => (
+                  <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 py-2.5 text-sm">
+                    <dt className="text-slate-600">{label}</dt>
+                    <dd className="text-right font-semibold text-slate-900 tabular-nums">
+                      ₹{formatCurrency(value)}
+                    </dd>
+                  </div>
+                ))}
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 py-4">
+                  <dt className="text-sm font-bold text-slate-900">Total after subsidy</dt>
+                  <dd className="text-right text-lg font-bold tracking-tight text-[#1a5695] tabular-nums">
+                    ₹{formatCurrency(afterSubsidyTotal)}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-4">
+              {(!estimationResult || materialsNeedUpdate) && (
+                <p className="mb-3 text-xs leading-relaxed text-(--crm-muted)">
+                  {materialsNeedUpdate
+                    ? "Project details changed. Recalculate to refresh the material costs."
+                    : "Calculate to include material costs in the estimate."}
+                </p>
               )}
-            </button>
-          </div>
+              <Button block type="submit" loading={loading} trailingIcon={ArrowRight}>
+                {loading ? "Calculating…" : "Calculate Bill of Materials"}
+              </Button>
+            </div>
+          </aside>
         </form>
 
         {/* Itemized Table */}
