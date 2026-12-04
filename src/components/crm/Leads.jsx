@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Users,
   Plus,
@@ -30,9 +30,13 @@ import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import ShareEstimationModal from "./ShareEstimationModal";
-import FollowUpTemplatePicker, {
-  renderTemplate,
-} from "./FollowUpTemplatePicker";
+import FollowUpTemplatePicker from "./FollowUpTemplatePicker";
+
+function previewTemplate(text, keys, values) {
+  return text.replace(/\{\{\s*([\w]+)\s*\}\}/g, (match, key) =>
+    values[keys.indexOf(key)] || match,
+  );
+}
 
 const Leads = () => {
   const navigate = useNavigate();
@@ -55,8 +59,8 @@ const Leads = () => {
   const [followUpNumber, setFollowUpNumber] = useState("");
   const [followUpRemark, setFollowUpRemark] = useState("");
   const [followUpDateTime, setFollowUpDateTime] = useState("");
-  const [followUpTemplateId, setFollowUpTemplateId] = useState(null);
-  const appliedTextRef = useRef("");
+  const [followUpTemplate, setFollowUpTemplate] = useState(null);
+  const [templateFields, setTemplateFields] = useState(null);
 
   const [convertPendingModal, setConvertPendingModal] = useState({
     open: false,
@@ -113,8 +117,8 @@ const Leads = () => {
 
     setFollowUpRemark("");
     setFollowUpDateTime(defaultLocalDateTime(60));
-    setFollowUpTemplateId(null);
-    appliedTextRef.current = "";
+    setFollowUpTemplate(null);
+    setTemplateFields(null);
   };
 
   const closeFollowUpModal = () => {
@@ -122,31 +126,34 @@ const Leads = () => {
     setFollowUpNumber(""); // ← clear
     setFollowUpRemark("");
     setFollowUpDateTime("");
-    setFollowUpTemplateId(null);
-    appliedTextRef.current = "";
+    setFollowUpTemplate(null);
+    setTemplateFields(null);
   };
 
-  // template clicked → render {name} against this lead and drop into textarea
   const handleApplyTemplate = (tpl) => {
-    const rendered = renderTemplate(tpl.message, followUpModal.lead);
-    setFollowUpTemplateId(tpl.id);
-    setFollowUpRemark(rendered);
-    appliedTextRef.current = rendered;
+    const initialValue = (key) =>
+      ["name", "customer_name"].includes(key.toLowerCase())
+        ? followUpModal.lead?.customer_name || ""
+        : "";
+    setFollowUpTemplate(tpl);
+    setTemplateFields({
+      bodyParams: tpl.bodyVariables.map(initialValue),
+      headerParams: tpl.headerVariables.map(initialValue),
+      link: "",
+    });
   };
 
-  // typing after applying a template turns it into a custom message
-  const handleFollowUpMessageChange = (e) => {
-    const value = e.target.value;
-    setFollowUpRemark(value);
-    if (followUpTemplateId && value !== appliedTextRef.current) {
-      setFollowUpTemplateId(null);
-    }
-  };
+  const followUpPreview = followUpTemplate
+    ? [
+        previewTemplate(followUpTemplate.headerText, followUpTemplate.headerVariables, templateFields.headerParams),
+        previewTemplate(followUpTemplate.message, followUpTemplate.bodyVariables, templateFields.bodyParams),
+      ].filter(Boolean).join("\n\n")
+    : followUpRemark;
 
   const handleClearMessage = () => {
     setFollowUpRemark("");
-    setFollowUpTemplateId(null);
-    appliedTextRef.current = "";
+    setFollowUpTemplate(null);
+    setTemplateFields(null);
   };
 
   const [followUpLoading, setFollowUpLoading] = useState(false);
@@ -156,8 +163,15 @@ const Leads = () => {
       toast.error("Please enter a valid WhatsApp number");
       return;
     }
-    if (!followUpRemark.trim()) {
+    if (!followUpTemplate && !followUpRemark.trim()) {
       toast.error("Please enter a follow-up message");
+      return;
+    }
+    if (followUpTemplate && (
+      [...templateFields.headerParams, ...templateFields.bodyParams].some((value) => !value.trim()) ||
+      (followUpTemplate.mediaFormat && !followUpTemplate.defaultMediaUrl && !templateFields.link.trim())
+    )) {
+      toast.error("Fill in the required Pabbly template fields");
       return;
     }
     if (!followUpDateTime) {
@@ -179,8 +193,9 @@ const Leads = () => {
       lead_id: followUpModal.lead.id,
       whatsapp_number: followUpNumber,
       scheduled_at: scheduled.toISOString(),
-      message: followUpRemark.trim(),
-      template_id: followUpTemplateId ?? null,
+      ...(followUpTemplate
+        ? { pabbly_template: { id: followUpTemplate.id, ...templateFields } }
+        : { message: followUpRemark.trim() }),
       timezone: "Asia/Kolkata",
     };
 
@@ -1881,12 +1896,53 @@ const Leads = () => {
               </div>
 
               {/* TEMPLATE PICKER */}
-              {typeof FollowUpTemplatePicker !== "undefined" && (
-                <FollowUpTemplatePicker
-                  lead={followUpModal.lead}
-                  selectedId={followUpTemplateId}
-                  onSelect={handleApplyTemplate}
-                />
+              <FollowUpTemplatePicker
+                selectedId={followUpTemplate?.id}
+                onSelect={handleApplyTemplate}
+              />
+              {followUpTemplate && (
+                <div className="space-y-2">
+                  {[
+                    ["headerParams", "Header", followUpTemplate.headerVariables],
+                    ["bodyParams", "Body", followUpTemplate.bodyVariables],
+                  ].flatMap(([field, label, keys]) =>
+                    keys.map((key, index) => (
+                      <label key={`${field}-${key}`} className="block text-xs text-slate-600">
+                        {label} {`{{${key}}}`}
+                        <input
+                          className="block w-full rounded-xl border border-slate-200 p-2"
+                          value={templateFields[field][index]}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            setTemplateFields((fields) => ({
+                              ...fields,
+                              [field]: fields[field].map((old, i) => i === index ? value : old),
+                            }));
+                          }}
+                        />
+                      </label>
+                    )),
+                  )}
+                  {followUpTemplate.defaultMediaUrl && (
+                    <p className="text-xs text-slate-500">
+                      The default business image will be added automatically.
+                    </p>
+                  )}
+                  {followUpTemplate.mediaFormat && !followUpTemplate.defaultMediaUrl && (
+                    <label className="block text-xs text-slate-600">
+                      {followUpTemplate.mediaFormat} header URL (public HTTPS)
+                      <input
+                        type="url"
+                        className="block w-full rounded-xl border border-slate-200 p-2"
+                        value={templateFields.link}
+                        onChange={(e) => {
+                          const link = e.target.value;
+                          setTemplateFields((fields) => ({ ...fields, link }));
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
               )}
 
               {/* MESSAGE */}
@@ -1895,31 +1951,32 @@ const Leads = () => {
                   <label className="text-[10px] font-bold text-slate-400 ml-1 uppercase flex items-center gap-1">
                     <MessageCircle size={10} /> Follow-up Message
                   </label>
-                  {followUpRemark?.trim() && (
+                  {(followUpTemplate || followUpRemark?.trim()) && (
                     <button
                       type="button"
                       onClick={handleClearMessage}
                       className="text-[9px] font-black uppercase tracking-wider text-slate-400 hover:text-rose-500 transition-colors"
                     >
-                      Clear
+                      {followUpTemplate ? "Use custom message instead" : "Clear"}
                     </button>
                   )}
                 </div>
                 <textarea
                   rows="5"
                   placeholder="Pick a template above or type your own message..."
-                  value={followUpRemark || ""}
-                  onChange={handleFollowUpMessageChange}
+                  value={followUpPreview}
+                  readOnly={Boolean(followUpTemplate)}
+                  onChange={(e) => setFollowUpRemark(e.target.value)}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 outline-none resize-none focus:border-[#1a5695] focus:bg-white transition-all"
                 />
                 <div className="flex items-center justify-between px-1">
                   <p className="text-[10px] text-slate-400">
-                    {followUpTemplateId
-                      ? "Using a saved template"
-                      : "Custom message"}
+                    {followUpTemplate
+                      ? "Approved Pabbly template preview"
+                      : "Custom message (requires an open 24-hour WhatsApp window)"}
                   </p>
                   <span className="text-[10px] font-bold text-slate-400 tabular-nums">
-                    {followUpRemark?.length || 0} chars
+                    {followUpPreview.length} chars
                   </span>
                 </div>
               </div>
@@ -1928,8 +1985,7 @@ const Leads = () => {
               <div className="bg-blue-50/50 rounded-xl p-3 border border-blue-100 text-[11px] text-slate-600 flex items-center gap-2">
                 <Clock size={14} className="text-[#1a5695] shrink-0" />
                 <span>
-                  A WhatsApp message will be delivered automatically at the
-                  scheduled time.
+                  WhatsApp sending is attempted automatically at the scheduled time.
                 </span>
               </div>
             </div>
@@ -1948,7 +2004,7 @@ const Leads = () => {
                 onClick={submitFollowUp}
                 disabled={
                   followUpLoading ||
-                  !followUpRemark?.trim() ||
+                  (!followUpTemplate && !followUpRemark.trim()) ||
                   !followUpDateTime ||
                   !/^[1-9][0-9]{7,14}$/.test(followUpNumber)
                 }

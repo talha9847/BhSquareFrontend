@@ -18,42 +18,32 @@ import {
   AlertCircle,
 } from "lucide-react";
 
-const API_BASE = "/api/whatsapp/templates";
+const TEMPLATES_URL = "/api/whatsapp-followups/pabbly-templates";
 
 const TYPE_STYLES = {
-  simple: {
-    label: "Simple",
+  other: {
+    label: "Other",
     chip: "bg-slate-100 text-slate-700 border-slate-200",
     dot: "bg-slate-500",
   },
-  good: {
-    label: "Good",
+  utility: {
+    label: "Utility",
     chip: "bg-blue-100 text-blue-700 border-blue-200",
     dot: "bg-blue-500",
   },
-  warm: {
-    label: "Warm",
-    chip: "bg-emerald-100 text-emerald-700 border-emerald-200",
-    dot: "bg-emerald-500",
-  },
-  promo: {
-    label: "Promo",
+  marketing: {
+    label: "Marketing",
     chip: "bg-amber-100 text-amber-700 border-amber-200",
     dot: "bg-amber-500",
   },
-  visit: {
-    label: "Visit",
-    chip: "bg-violet-100 text-violet-700 border-violet-200",
-    dot: "bg-violet-500",
-  },
-  payment: {
-    label: "Payment",
+  authentication: {
+    label: "Authentication",
     chip: "bg-rose-100 text-rose-700 border-rose-200",
     dot: "bg-rose-500",
   },
 };
 
-const styleOf = (key) => TYPE_STYLES[key] || TYPE_STYLES.simple;
+const styleOf = (key) => TYPE_STYLES[key] || TYPE_STYLES.other;
 
 /* ---- module-level cache: reopening the modal is instant, no refetch spam ---- */
 let CACHE = { rows: null, at: 0 };
@@ -65,22 +55,7 @@ function unwrapList(payload) {
   return [];
 }
 
-/* ---- placeholder rendering: {name}, {{name}}, {contact}, {number} ---- */
-export function renderTemplate(text, lead) {
-  if (!text) return "";
-  const map = {
-    name: lead?.customer_name ?? "",
-    customer_name: lead?.customer_name ?? "",
-    contact: lead?.contact_number ?? "",
-    number: lead?.contact_number ?? "",
-  };
-  return String(text).replace(/\{\{?\s*([a-z_]+)\s*\}?\}/gi, (match, key) => {
-    const value = map[String(key).toLowerCase()];
-    return value === undefined ? match : value;
-  });
-}
-
-const FollowUpTemplatePicker = ({ lead, selectedId, onSelect }) => {
+const FollowUpTemplatePicker = ({ selectedId, onSelect }) => {
   const [expanded, setExpanded] = useState(false);
   const [rows, setRows] = useState(CACHE.rows || []);
   const [loading, setLoading] = useState(false);
@@ -97,7 +72,7 @@ const FollowUpTemplatePicker = ({ lead, selectedId, onSelect }) => {
     setLoading(true);
     setError("");
     try {
-      const res = await axios.get(`${API_BASE}/fetchAll`, {
+      const res = await axios.get(TEMPLATES_URL, {
         withCredentials: true,
       });
       const list = unwrapList(res.data);
@@ -123,14 +98,14 @@ const FollowUpTemplatePicker = ({ lead, selectedId, onSelect }) => {
   }, [expanded, load]);
 
   const availableTypes = useMemo(() => {
-    const set = new Set(rows.map((t) => t.type || "simple"));
+    const set = new Set(rows.map((t) => t.type || "other"));
     return Object.keys(TYPE_STYLES).filter((k) => set.has(k));
   }, [rows]);
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
     return rows.filter((t) => {
-      if (type !== "all" && (t.type || "simple") !== type) return false;
+      if (type !== "all" && (t.type || "other") !== type) return false;
       if (!query) return true;
       return (
         (t.name || "").toLowerCase().includes(query) ||
@@ -156,7 +131,7 @@ const FollowUpTemplatePicker = ({ lead, selectedId, onSelect }) => {
               {selected.name}
             </span>
           ) : (
-            "Use a template"
+            "Use an approved Pabbly template"
           )}
         </span>
         <span className="flex items-center gap-2">
@@ -273,11 +248,11 @@ const FollowUpTemplatePicker = ({ lead, selectedId, onSelect }) => {
               <div className="flex flex-col items-center justify-center py-8 text-center px-4">
                 <ClipboardList size={22} className="text-slate-300 mb-2" />
                 <p className="text-[11px] font-bold text-slate-500">
-                  {rows.length === 0 ? "No templates yet" : "No matches"}
+                  {rows.length === 0 ? "No approved Pabbly templates" : "No matches"}
                 </p>
                 <p className="text-[10px] text-slate-400 mt-0.5">
                   {rows.length === 0
-                    ? "Create one on the Follow-up Templates page."
+                    ? "Create and get a template approved in Pabbly Chatflow."
                     : "Try another keyword or filter."}
                 </p>
               </div>
@@ -289,8 +264,9 @@ const FollowUpTemplatePicker = ({ lead, selectedId, onSelect }) => {
                   <button
                     key={tpl.id}
                     type="button"
+                    disabled={!tpl.supported}
                     onClick={() => onSelect(tpl)}
-                    className={`w-full text-left p-2.5 rounded-xl border transition-all flex items-start gap-2.5 ${
+                    className={`w-full text-left p-2.5 rounded-xl border transition-all flex items-start gap-2.5 disabled:opacity-50 ${
                       active
                         ? "bg-blue-50/70 border-[#1a5695] ring-1 ring-[#1a5695]/20"
                         : "bg-white border-slate-100 hover:border-slate-300 hover:bg-slate-50"
@@ -317,9 +293,10 @@ const FollowUpTemplatePicker = ({ lead, selectedId, onSelect }) => {
                         >
                           {s.label}
                         </span>
+                        {tpl.language && <span className="text-[9px] text-slate-500">{tpl.language}</span>}
                       </div>
                       <p className="text-[10px] text-slate-500 leading-snug line-clamp-2 mt-0.5">
-                        {renderTemplate(tpl.message, lead)}
+                        {tpl.supported ? tpl.message : "This template type is not supported for scheduled follow-ups."}
                       </p>
                     </div>
                     {active && (
