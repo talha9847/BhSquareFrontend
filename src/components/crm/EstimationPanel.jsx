@@ -513,17 +513,9 @@ const EstimationPanel = ({
         throw new Error(res.data?.message || "Failed to send");
       }
 
-      toast.success(`PDF sent to +${res.data?.data?.number || raw}`);
-
-      if (initialData?.leadId) {
-        await axios
-          .patch(
-            `/api/leads/updateLeadFlags/${initialData.leadId}`,
-            { estimation_sent: true },
-            { withCredentials: true },
-          )
-          .catch(() => {});
-      }
+      const recipient = res.data?.data?.number || raw;
+      const kind = res.data?.data?.sentAs === "link" ? "PDF link" : "PDF attachment";
+      toast.info(`${kind} submitted for +${recipient}. WhatsApp delivery is not confirmed.`);
     } catch (error) {
       console.error("Share WhatsApp error:", error);
       toast.error(
