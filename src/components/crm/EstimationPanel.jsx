@@ -345,7 +345,11 @@ const EstimationPanel = ({
       }
     } catch (error) {
       console.error("API Error:", error);
-      setCalculationError("Could not reach the estimator. Check your connection and try again.");
+      setCalculationError(
+        error.response
+          ? "The estimator could not complete the request. Check the project details and try again."
+          : "Could not reach the estimator. Check your connection and try again.",
+      );
     } finally {
       setLoading(false);
     }
@@ -619,7 +623,7 @@ const EstimationPanel = ({
           </h2>
         )}
 
-        <nav aria-label="Jump to estimate section" className="mb-4 flex flex-wrap gap-1.5">
+        <nav aria-label="Jump to estimate section" className="crm-surface mb-5 grid grid-cols-2 gap-1 rounded-2xl p-1.5 @xl:grid-cols-4">
           {[
             ["customer", "Customer", UserRound],
             ["system", "System", Grid2X2],
@@ -629,7 +633,9 @@ const EstimationPanel = ({
             <a
               key={section}
               href={`#${sectionId}-${section}`}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-(--crm-primary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--crm-primary)"
+              onClick={() => setActiveSection(section)}
+              aria-current={activeSection === section ? "location" : undefined}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-2.5 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 hover:text-(--crm-primary) focus-visible:outline-2 focus-visible:outline-(--crm-primary) aria-[current=location]:bg-blue-50 aria-[current=location]:text-(--crm-primary) aria-[current=location]:ring-1 aria-[current=location]:ring-inset aria-[current=location]:ring-blue-100"
             >
               {createElement(icon, { size: 14, "aria-hidden": true })}
               {label}
@@ -637,8 +643,17 @@ const EstimationPanel = ({
           ))}
         </nav>
 
-        <form onSubmit={handleGenerateEstimation} className="grid items-start gap-5 @5xl:grid-cols-[minmax(0,1fr)_19rem]">
-          <div className="crm-surface min-w-0 divide-y divide-slate-100 rounded-[1.25rem]">
+        <form
+          onSubmit={handleGenerateEstimation}
+          onFocus={(event) => {
+            const region = event.target.closest("section[id], aside[id]");
+            if (region?.id.startsWith(`${sectionId}-`)) {
+              setActiveSection(region.id.slice(sectionId.length + 1));
+            }
+          }}
+          className="grid items-start gap-5 @5xl:grid-cols-[minmax(0,1fr)_20rem]"
+        >
+          <div className="min-w-0 space-y-4">
           {/* Customer Details */}
           <EstimationSection
             id={`${sectionId}-customer`}
@@ -651,6 +666,8 @@ const EstimationPanel = ({
                 label="Customer Name"
                 type="text"
                 name="customer_name"
+                placeholder="Full name"
+                autoComplete="name"
                 value={inputData.customer_name}
                 onChange={handleInputChange}
               />
@@ -659,6 +676,7 @@ const EstimationPanel = ({
                 type="text"
                 inputMode="tel"
                 name="customer_mobile"
+                autoComplete="tel"
                 value={inputData.customer_mobile}
                 onChange={handleInputChange}
               />
@@ -703,6 +721,8 @@ const EstimationPanel = ({
                 fieldClassName="@xl:col-span-2"
                 type="text"
                 name="customer_address"
+                placeholder="Street address, city, PIN code"
+                autoComplete="street-address"
                 value={inputData.customer_address}
                 onChange={handleInputChange}
               />
@@ -716,13 +736,17 @@ const EstimationPanel = ({
             title="System configuration"
             description="Specify the solar array and inverter."
           >
-            <h4 className="mb-3 font-display text-sm font-semibold text-(--crm-ink)">Solar panels</h4>
+            <h4 className="mb-3 flex items-center gap-2 font-display text-sm font-semibold text-(--crm-ink)">
+              <Grid2X2 size={14} aria-hidden="true" className="text-(--crm-primary)" />
+              Solar panels
+            </h4>
             <div className="grid grid-cols-1 gap-x-5 gap-y-4 @xl:grid-cols-2">
               <Field
                 label="Panel Brand"
                 className="uppercase"
                 type="text"
                 name="panel_brand"
+                placeholder="Enter module brand"
                 required
                 value={inputData.panel_brand}
                 onChange={handleInputChange}
@@ -759,13 +783,17 @@ const EstimationPanel = ({
                 onChange={handleInputChange}
               />
             </div>
-            <h4 className="mt-5 mb-3 border-t border-slate-100 pt-4 font-display text-sm font-semibold text-(--crm-ink)">Inverter</h4>
+            <h4 className="mt-6 mb-3 flex items-center gap-2 border-t border-slate-100 pt-5 font-display text-sm font-semibold text-(--crm-ink)">
+              <Zap size={14} aria-hidden="true" className="text-(--crm-primary)" />
+              Inverter
+            </h4>
             <div className="grid grid-cols-1 gap-x-5 gap-y-4 @xl:grid-cols-2 @3xl:grid-cols-3">
               <Field
                 label="Inverter Brand"
                 className="uppercase"
                 type="text"
                 name="inverter_brand"
+                placeholder="Enter inverter brand"
                 required
                 value={inputData.inverter_brand}
                 onChange={handleInputChange}
@@ -870,10 +898,10 @@ const EstimationPanel = ({
           </div>
 
           <aside id={`${sectionId}-summary`} tabIndex={-1} aria-label="Estimate summary" className="crm-surface min-w-0 scroll-mt-24 overflow-hidden rounded-[1.25rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--crm-primary) @5xl:sticky @5xl:top-20">
-            <div className="bg-(--crm-primary-deep) px-5 py-5 text-white">
+            <div className="border-t-[3px] border-(--crm-accent) bg-linear-to-br from-(--crm-primary-deep) to-[#174f85] px-5 py-5 text-white">
               <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-display text-lg font-semibold">Estimate summary</h3>
-                <span className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[10px] font-bold text-blue-50">
+                <span role="status" className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[10px] font-bold text-blue-50">
                   {estimationResult && !materialsNeedUpdate && <Check size={12} aria-hidden="true" />}
                   {materialsNeedUpdate ? "Recalculate" : estimationResult ? "Materials calculated" : "Draft"}
                 </span>
@@ -919,16 +947,21 @@ const EstimationPanel = ({
                     </dd>
                   </div>
                 ))}
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 py-4">
-                  <dt className="text-sm font-bold text-slate-900">Total after subsidy</dt>
-                  <dd className="text-right text-lg font-bold tracking-tight text-[#1a5695] tabular-nums">
+                <div className="py-4">
+                  <dt className="text-xs font-bold text-slate-600">Total after subsidy</dt>
+                  <dd className="mt-1 font-display text-3xl leading-tight font-semibold tracking-tight break-words text-(--crm-primary-deep) tabular-nums">
                     ₹{formatCurrency(afterSubsidyTotal)}
                   </dd>
                 </div>
               </dl>
             </div>
             <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-4">
-              {(!estimationResult || materialsNeedUpdate) && (
+              {calculationError ? (
+                <p role="alert" className="mb-3 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs leading-relaxed text-rose-800">
+                  <AlertCircle size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
+                  {calculationError}
+                </p>
+              ) : (!estimationResult || materialsNeedUpdate) && (
                 <p className="mb-3 text-xs leading-relaxed text-(--crm-muted)">
                   {materialsNeedUpdate
                     ? "Project details changed. Recalculate to refresh the material costs."
@@ -938,13 +971,22 @@ const EstimationPanel = ({
               <Button block type="submit" loading={loading} trailingIcon={ArrowRight}>
                 {loading ? "Calculating…" : "Calculate Bill of Materials"}
               </Button>
+              {!!estimationResult?.items?.length && (
+                <a
+                  href={`#${sectionId}-materials`}
+                  className="mt-2 flex min-h-10 items-center justify-center gap-2 rounded-lg text-xs font-bold text-(--crm-primary) hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-(--crm-primary)"
+                >
+                  View materials breakdown <ArrowDown size={14} aria-hidden="true" />
+                </a>
+              )}
             </div>
           </aside>
         </form>
 
         {/* Itemized Table */}
         {estimationResult?.items?.length > 0 && (
-          <div className="mt-6 space-y-5">
+          <section id={`${sectionId}-materials`} tabIndex={-1} className="mt-7 scroll-mt-24 space-y-5 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--crm-primary)">
+            <h3 className="font-display text-xl font-semibold text-(--crm-ink)">Materials breakdown</h3>
             {Object.entries(groupItemsByCategory(estimationResult.items)).map(
               ([category, items]) => {
                 const categorySubtotal = items.reduce(
@@ -1082,7 +1124,7 @@ const EstimationPanel = ({
                 </p>
               </div>
             </div>
-          </div>
+          </section>
         )}
       </div>
 
@@ -1636,7 +1678,7 @@ const EstimationPanel = ({
             ) : (
               previewUrl && (
                 <iframe
-                  src={previewUrl}
+                  src={`${previewUrl}#zoom=100`}
                   title="PDF Preview"
                   className="w-full h-full border-0"
                 />
