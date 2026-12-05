@@ -1,23 +1,34 @@
-import React, { useState } from "react";
+import React, { useMemo } from "react";
 import { X, Zap } from "lucide-react";
 import EstimationPanel from "./EstimationPanel";
 
 const ShareEstimationModal = ({ open, lead, whatsappNumber, onClose }) => {
-  const [, setEstimationResult] = useState(null);
+  // Must be memoized: an inline object would retrigger the panel's seed effect
+  // on every parent render (which resets the form and rebuilds the PDF).
+  const initialData = useMemo(
+    () => ({
+      leadId: lead?.id,
+      panel_qty: lead?.number_of_panels || 0,
+      panel_wattage: lead?.panel_wattage || 0,
+      inverter_wattage: lead?.inverter_kw || 0,
+      customer_name: lead?.customer_name || "",
+      customer_address: lead?.address || "",
+      customer_mobile: whatsappNumber ? `+${whatsappNumber}` : "+91 ",
+      customer_type: lead?.installation_type || "Residential",
+    }),
+    [
+      lead?.id,
+      lead?.number_of_panels,
+      lead?.panel_wattage,
+      lead?.inverter_kw,
+      lead?.customer_name,
+      lead?.address,
+      lead?.installation_type,
+      whatsappNumber,
+    ],
+  );
 
   if (!open) return null;
-
-  // Pre-fill the panel with lead data
-  const initialData = {
-    leadId: lead?.id,
-    panel_qty: lead?.number_of_panels || 0,
-    panel_wattage: lead?.panel_wattage || 0,
-    inverter_wattage: lead?.inverter_kw || 0,
-    customer_name: lead?.customer_name || "",
-    customer_address: lead?.address || "",
-    customer_mobile: whatsappNumber ? `+${whatsappNumber}` : "+91 ",
-    customer_type: lead?.installation_type || "Residential",
-  };
 
   return (
     <div className="fixed inset-0 z-[120] flex items-start justify-center p-2 sm:p-4 bg-slate-900/70 backdrop-blur-sm overflow-y-auto">
@@ -49,7 +60,6 @@ const ShareEstimationModal = ({ open, lead, whatsappNumber, onClose }) => {
         <div className="overflow-y-auto custom-scrollbar flex-1 p-5 space-y-5">
           <EstimationPanel
             initialData={initialData}
-            onResultChange={setEstimationResult}
             showDownload
             showHeading={false}
             // removed downloadButtonOnly so the WhatsApp button shows up!

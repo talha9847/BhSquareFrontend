@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Users,
   Plus,
@@ -21,6 +21,9 @@ import {
   Check,
   MessageCircle,
   CalendarClock,
+  Flame,
+  Snowflake,
+  Thermometer,
 } from "lucide-react";
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
@@ -37,6 +40,31 @@ function previewTemplate(text, keys, values) {
     values[keys.indexOf(key)] || match,
   );
 }
+
+const LEAD_TEMPERATURES = {
+  hot: {
+    label: "Hot",
+    badge:
+      "bg-gradient-to-r from-rose-500 via-red-500 to-orange-500 text-white border-rose-500 shadow-lg shadow-rose-500/40 ring-2 ring-rose-200/70",
+    icon: Flame,
+    iconClass: "text-white drop-shadow-sm animate-pulse",
+  },
+  warm: {
+    label: "Warm",
+    badge: "bg-amber-50 text-amber-700 border-amber-200 shadow-sm",
+    icon: Thermometer,
+    iconClass: "text-amber-500",
+  },
+  cold: {
+    label: "Cold",
+    badge: "bg-sky-50 text-sky-600 border-sky-200",
+    icon: Snowflake,
+    iconClass: "text-sky-500",
+  },
+};
+
+const getTemperatureStyle = (value) =>
+  LEAD_TEMPERATURES[value] || LEAD_TEMPERATURES.warm;
 
 const Leads = () => {
   const navigate = useNavigate();
@@ -247,6 +275,7 @@ const Leads = () => {
       notes: lead.notes,
       site_visit_date: lead.site_visit_date,
       installation_type: lead.installation_type,
+      lead_temperature: lead.lead_temperature || "warm",
       panel_wattage: lead.panel_wattage,
       number_of_panels: lead.number_of_panels,
       inverter_kw: lead.inverter_kw,
@@ -520,6 +549,7 @@ const Leads = () => {
             inverter_kw: Number(data.inverter_kw),
             number_of_inverters: Number(data.number_of_inverters),
             installation_type: data.installation_type,
+            lead_temperature: data.lead_temperature,
           },
           { withCredentials: true },
         );
@@ -538,6 +568,7 @@ const Leads = () => {
             notes: "",
             site_visit_date: "",
             installation_type: "",
+            lead_temperature: "warm",
             panel_wattage: "",
             number_of_panels: "",
             inverter_kw: "",
@@ -568,6 +599,7 @@ const Leads = () => {
             number_of_inverters: data.number_of_inverters,
             status: "pending",
             installation_type: data.installation_type,
+            lead_temperature: data.lead_temperature,
           },
           { withCredentials: true },
         );
@@ -584,6 +616,7 @@ const Leads = () => {
             notes: "",
             site_visit_date: "",
             installation_type: "",
+            lead_temperature: "warm",
             panel_wattage: "",
             number_of_panels: "",
             inverter_kw: "",
@@ -769,38 +802,43 @@ const Leads = () => {
   // =========================================================
   // FILTER
   // =========================================================
-  const filteredLeads = leads.filter((lead) => {
-    const matchesTab = lead.status === activeTab;
+  // Memoized so unrelated state changes (opening a modal, loaders, etc.) do
+  // not re-run date parsing/formatting for every lead on the page.
+  const filteredLeads = useMemo(() => {
     const todayDate = new Date().toLocaleDateString("en-CA", {
       timeZone: "Asia/Kolkata",
     });
-    const visitDate = lead.site_visit_date
-      ? new Date(lead.site_visit_date).toLocaleDateString("en-CA", {
-          timeZone: "Asia/Kolkata",
-        })
-      : null;
-    const matchesTodaysVisit = !showTodaysVisits || visitDate === todayDate;
-
-    const dateObj = new Date(lead.created_at);
-    const combinedDate = `${dateObj
-      .toLocaleString("en-IN", { month: "long" })
-      .toLowerCase()} ${dateObj.getFullYear()}`;
     const query = searchQuery.toLowerCase().trim();
+    const queryWords = query ? query.split(" ") : [];
 
-    const matchesSearch = (() => {
+    return leads.filter((lead) => {
+      if (lead.status !== activeTab) return false;
+
+      const visitDate = lead.site_visit_date
+        ? new Date(lead.site_visit_date).toLocaleDateString("en-CA", {
+            timeZone: "Asia/Kolkata",
+          })
+        : null;
+      if (showTodaysVisits && visitDate !== todayDate) return false;
+
       if (!query) return true;
+
       const basicFields =
         lead.customer_name?.toLowerCase().includes(query) ||
         lead.contact_number?.includes(query) ||
+        lead.lead_temperature?.toLowerCase().includes(query) ||
         String(lead.panel_wattage || "").includes(query) ||
         ((lead.total_capacity || 0) / 1000).toFixed(2).includes(query) ||
         sourceMap[lead.source_id]?.toLowerCase().includes(query);
       if (basicFields) return true;
-      return query.split(" ").every((word) => combinedDate.includes(word));
-    })();
 
-    return matchesTab && matchesTodaysVisit && matchesSearch;
-  });
+      const dateObj = new Date(lead.created_at);
+      const combinedDate = `${dateObj
+        .toLocaleString("en-IN", { month: "long" })
+        .toLowerCase()} ${dateObj.getFullYear()}`;
+      return queryWords.every((word) => combinedDate.includes(word));
+    });
+  }, [leads, activeTab, showTodaysVisits, searchQuery, sourceMap]);
 
   // =========================================================
   // RENDER
@@ -945,6 +983,9 @@ const Leads = () => {
                         Visit Date
                       </th>
                       <th className="text-center px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
+                        Temperature
+                      </th>
+                      <th className="text-center px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
                         Source
                       </th>
                       <th className="px-4 py-3 text-[9px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
@@ -959,7 +1000,13 @@ const Leads = () => {
                     {filteredLeads.map((lead) => (
                       <tr
                         key={lead.id}
-                        className="group hover:bg-slate-50/80 transition-all"
+                        className={`group transition-all ${
+                          lead.lead_temperature === "hot"
+                            ? "bg-rose-50/70 hover:bg-rose-50"
+                            : lead.lead_temperature === "cold"
+                              ? "bg-slate-50/50 hover:bg-slate-50"
+                              : "hover:bg-slate-50/80"
+                        }`}
                       >
                         {/* NAME & MOBILE */}
                         <td className="px-6 py-5 whitespace-nowrap">
@@ -1068,6 +1115,28 @@ const Leads = () => {
                                 : "Visit schedule"}
                             </span>
                           </div>
+                        </td>
+
+                        {/* LEAD TEMPERATURE */}
+                        <td className="px-4 py-3 text-center whitespace-nowrap">
+                          {(() => {
+                            const temperature = getTemperatureStyle(
+                              lead.lead_temperature,
+                            );
+                            const TemperatureIcon = temperature.icon;
+                            return (
+                              <span
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[10px] font-black uppercase tracking-wider ${temperature.badge}`}
+                              >
+                                <TemperatureIcon
+                                  size={12}
+                                  strokeWidth={2.5}
+                                  className={temperature.iconClass}
+                                />
+                                {temperature.label}
+                              </span>
+                            );
+                          })()}
                         </td>
 
                         {/* SOURCE */}
@@ -1403,6 +1472,7 @@ const Leads = () => {
                     notes: "",
                     site_visit_date: "",
                     installation_type: "",
+                    lead_temperature: "warm",
                     panel_wattage: "",
                     number_of_panels: "",
                     inverter_kw: "",
@@ -1474,7 +1544,7 @@ const Leads = () => {
                 </select>
               </div>
 
-              <div className="md:col-span-2 space-y-1">
+              <div className="space-y-1">
                 <label className="text-[10px] font-bold text-slate-400 ml-1 uppercase">
                   Project Category
                 </label>
@@ -1487,6 +1557,23 @@ const Leads = () => {
                   <option value={"Residential"}>Residential</option>
                   <option value={"Commercial"}>Commercial</option>
                   <option value={"Industrial"}>Industrial</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-400 ml-1 uppercase">
+                  Lead Temperature
+                </label>
+                <select
+                  {...register("lead_temperature", {
+                    required: "Lead temperature is required",
+                  })}
+                  defaultValue="warm"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 outline-none focus:border-[#1a5695]"
+                >
+                  <option value={"hot"}>Hot</option>
+                  <option value={"warm"}>Warm</option>
+                  <option value={"cold"}>Cold</option>
                 </select>
               </div>
 

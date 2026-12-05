@@ -1,8 +1,6 @@
 import { createElement, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import axios from "axios";
-import html2canvas from "html2canvas-pro";
-import { jsPDF } from "jspdf";
 import {
   ArrowRight,
   Loader2,
@@ -36,10 +34,33 @@ const normalizeWaNumber = (value) => {
   return n;
 };
 
-const formatCurrency = (val) =>
-  new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(
-    Number(val) || 0,
-  );
+const currencyFormatter = new Intl.NumberFormat("en-IN", {
+  maximumFractionDigits: 0,
+});
+
+const formatCurrency = (val) => currencyFormatter.format(Number(val) || 0);
+
+const PREVIEW_DEBOUNCE_MS = 1200;
+const PREVIEW_PDF_SCALE = 1.5;
+
+let pdfLibsPromise;
+const loadPdfLibs = () => {
+  if (!pdfLibsPromise) {
+    pdfLibsPromise = Promise.all([
+      import("html2canvas-pro"),
+      import("jspdf"),
+    ])
+      .then(([html2canvasModule, jspdfModule]) => ({
+        html2canvas: html2canvasModule.default,
+        jsPDF: jspdfModule.jsPDF,
+      }))
+      .catch((error) => {
+        pdfLibsPromise = undefined;
+        throw error;
+      });
+  }
+  return pdfLibsPromise;
+};
 
 const isMobile = () =>
   /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
@@ -84,15 +105,20 @@ const isCanvasBlank = (canvas) => {
 // Captures the A4 template. The live template is parked off-screen
 // (position: fixed, left: -10000px). It is brought on-screen ONLY inside the
 // cloned document that html2canvas renders, so the visible page never flashes.
-const captureTemplate = (el) =>
+const captureTemplate = (el, html2canvas, scale = 2, signal) =>
   html2canvas(el, {
-    scale: 2,
+    scale,
     useCORS: true,
     logging: false,
     backgroundColor: "#ffffff",
     scrollX: 0,
     scrollY: 0,
     windowWidth: 794,
+    signal,
+    // html2canvas clones the whole document. The app lives inside #root, so
+    // skipping it avoids cloning the entire leads table / sidebar on every
+    // preview render. The A4 template is portaled to <body>, outside #root.
+    ignoreElements: (element) => element.id === "root",
     onclone: (clonedDoc) => {
       const wrapper = clonedDoc.querySelector(".pdf-wrapper");
       if (wrapper) {
@@ -237,6 +263,26 @@ const EstimationPanel = ({
   const [previewUrl, setPreviewUrl] = useState("");
   const [previewLoading, setPreviewLoading] = useState(false);
 
+  // Preview generation is serialized: only one html2canvas/jsPDF run at a
+  // time, and stale runs never replace a newer preview.
+  const previewTimerRef = useRef(null);
+  const previewRequestRef = useRef(0);
+  const previewQueueRef = useRef(Promise.resolve());
+  const previewUrlRef = useRef("");
+  const previewAbortRef = useRef(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearTimeout(previewTimerRef.current);
+      previewAbortRef.current?.abort();
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = "";
+    };
+  }, []);
+
   // =========================================================
   // SEED FROM PROPS
   // =========================================================
@@ -355,6 +401,72 @@ const EstimationPanel = ({
     }
   };
 
+  // ---------- Build a PDF blob from the A4 template ----------
+  const buildPdfBlob = useCallback(async ({ scale = 2, signal } = {}) => {
+    const el = printRef.current;
+    if (!el) throw new Error("Estimate template not ready");
+
+    const { html2canvas, jsPDF } = await loadPdfLibs();
+
+    if (document.fonts?.ready) await document.fonts.ready;
+
+    let canvas = await captureTemplate(el, html2canvas, scale, signal);
+    let blank = !canvas.width || !canvas.height || isCanvasBlank(canvas);
+
+    // Blank-capture fallback (WebKit/iOS + some mobile browsers): briefly
+    // bring the REAL template on-screen behind the page content and capture
+    // again. Styles are always restored.
+    if (blank) {
+      const wrapper = el.closest(".pdf-wrapper") || el.parentElement;
+      const prevStyle = wrapper?.getAttribute("style") || "";
+      try {
+        if (wrapper) {
+          wrapper.style.left = "0px";
+          wrapper.style.top = "0px";
+          wrapper.style.zIndex = "-1";
+        }
+        canvas = await captureTemplate(el, html2canvas, scale, signal);
+      } finally {
+        if (wrapper) wrapper.setAttribute("style", prevStyle);
+      }
+      blank = !canvas.width || !canvas.height || isCanvasBlank(canvas);
+    }
+
+    // Never share a blank document — fail loudly instead.
+    if (blank) {
+      throw new Error(
+        "Could not render the estimate. Please use the Download button or try a different browser.",
+      );
+    }
+
+    const pdf = new jsPDF("p", "mm", "a4");
+    const pageW = pdf.internal.pageSize.getWidth(); // 210
+    const pageH = pdf.internal.pageSize.getHeight(); // 297
+
+    // Fit to one A4 page keeping the real aspect ratio (no stretching)
+    const ratio = canvas.height / canvas.width;
+    let w = pageW;
+    let h = pageW * ratio;
+    if (h > pageH) {
+      h = pageH;
+      w = pageH / ratio;
+    }
+    const x = (pageW - w) / 2;
+
+    pdf.addImage(
+      canvas.toDataURL("image/jpeg", 0.92),
+      "JPEG",
+      x,
+      0,
+      w,
+      h,
+      undefined,
+      "FAST",
+    );
+
+    return pdf.output("blob");
+  }, []);
+
   const handleDownloadPDF = useCallback(async () => {
     if (!printRef.current) return;
 
@@ -400,77 +512,13 @@ const EstimationPanel = ({
     };
     window.addEventListener("afterprint", handleAfterPrint);
     window.print();
-  }, [inputData.customer_name, inputData.panel_brand, kw]);
+  }, [buildPdfBlob, inputData.customer_name, inputData.panel_brand, kw]);
 
   // ---------- Browser print (Download button) ----------
 
   useEffect(() => {
     onRegisterActions?.({ downloadPdf: handleDownloadPDF });
   }, [handleDownloadPDF]);
-
-  // ---------- Build a PDF blob from the A4 template ----------
-  const buildPdfBlob = async () => {
-    const el = printRef.current;
-    if (!el) throw new Error("Estimate template not ready");
-
-    if (document.fonts?.ready) await document.fonts.ready;
-
-    let canvas = await captureTemplate(el);
-    let blank = !canvas.width || !canvas.height || isCanvasBlank(canvas);
-
-    // Blank-capture fallback (WebKit/iOS + some mobile browsers): briefly
-    // bring the REAL template on-screen behind the page content and capture
-    // again. Styles are always restored.
-    if (blank) {
-      const wrapper = el.closest(".pdf-wrapper") || el.parentElement;
-      const prevStyle = wrapper?.getAttribute("style") || "";
-      try {
-        if (wrapper) {
-          wrapper.style.left = "0px";
-          wrapper.style.top = "0px";
-          wrapper.style.zIndex = "-1";
-        }
-        canvas = await captureTemplate(el);
-      } finally {
-        if (wrapper) wrapper.setAttribute("style", prevStyle);
-      }
-      blank = !canvas.width || !canvas.height || isCanvasBlank(canvas);
-    }
-
-    // Never share a blank document — fail loudly instead.
-    if (blank) {
-      throw new Error(
-        "Could not render the estimate. Please use the Download button or try a different browser.",
-      );
-    }
-
-    const pdf = new jsPDF("p", "mm", "a4");
-    const pageW = pdf.internal.pageSize.getWidth(); // 210
-    const pageH = pdf.internal.pageSize.getHeight(); // 297
-
-    // Fit to one A4 page keeping the real aspect ratio (no stretching)
-    const ratio = canvas.height / canvas.width;
-    let w = pageW;
-    let h = pageW * ratio;
-    if (h > pageH) {
-      h = pageH;
-      w = pageH / ratio;
-    }
-    const x = (pageW - w) / 2;
-
-    pdf.addImage(
-      canvas.toDataURL("image/jpeg", 0.92),
-      "JPEG",
-      x,
-      0,
-      w,
-      h,
-      undefined,
-      "FAST",
-    );
-
-    return pdf.output("blob");
-  };
 
   // ---------- Send on WhatsApp ----------
   const handleShareWhatsApp = async () => {
@@ -527,47 +575,95 @@ const EstimationPanel = ({
   };
 
   // ---------- Auto preview: build the PDF whenever the estimate changes ----------
+  // Runs are serialized through a promise queue and stale runs are discarded,
+  // so fast typing can never start several html2canvas captures at once.
+  const enqueuePreview = useCallback(
+    (requestId, signal) => {
+      previewQueueRef.current = previewQueueRef.current
+        .catch(() => {})
+        .then(async () => {
+          if (
+            signal?.aborted ||
+            !mountedRef.current ||
+            requestId !== previewRequestRef.current
+          ) {
+            return;
+          }
+
+          setPreviewLoading(true);
+          try {
+            const blob = await buildPdfBlob({ scale: PREVIEW_PDF_SCALE, signal });
+            if (
+              signal?.aborted ||
+              !mountedRef.current ||
+              requestId !== previewRequestRef.current
+            ) {
+              return;
+            }
+
+            const url = URL.createObjectURL(blob);
+            if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+            previewUrlRef.current = url;
+            setPreviewUrl(url);
+          } catch (err) {
+            if (err?.name === "AbortError") return;
+            if (mountedRef.current && requestId === previewRequestRef.current) {
+              toast.error(err?.message || "Failed to create preview");
+            }
+          } finally {
+            if (mountedRef.current && requestId === previewRequestRef.current) {
+              setPreviewLoading(false);
+            }
+          }
+        });
+    },
+    [buildPdfBlob],
+  );
+
   useEffect(() => {
     if (!estimationResult) {
-      setPreviewUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return "";
-      });
+      previewRequestRef.current += 1;
+      previewAbortRef.current?.abort();
+      clearTimeout(previewTimerRef.current);
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = "";
+      setPreviewUrl("");
+      setPreviewLoading(false);
       return;
     }
 
-    let cancelled = false;
+    const requestId = ++previewRequestRef.current;
+
+    // Cancel the currently running capture as soon as the form changes again.
+    // html2canvas-pro supports AbortSignal, so stale work stops instead of
+    // continuing to block the main thread.
+    previewAbortRef.current?.abort();
+    const controller = new AbortController();
+    previewAbortRef.current = controller;
+
     setPreviewLoading(true);
 
-    const timer = setTimeout(async () => {
-      try {
-        const blob = await buildPdfBlob();
-        if (cancelled) return;
-        const url = URL.createObjectURL(blob);
-        setPreviewUrl((prev) => {
-          if (prev) URL.revokeObjectURL(prev);
-          return url;
-        });
-      } catch (err) {
-        if (!cancelled) {
-          toast.error(err.message || "Failed to create preview");
-        }
-      } finally {
-        if (!cancelled) setPreviewLoading(false);
-      }
-    }, 300);
+    clearTimeout(previewTimerRef.current);
+    previewTimerRef.current = setTimeout(() => {
+      enqueuePreview(requestId, controller.signal);
+    }, PREVIEW_DEBOUNCE_MS);
 
     return () => {
-      cancelled = true;
-      clearTimeout(timer);
+      clearTimeout(previewTimerRef.current);
+      controller.abort();
     };
   }, [
     estimationResult,
-    inputData,
+    inputData.customer_name,
+    inputData.panel_brand,
+    inputData.inverter_brand,
+    inputData.inverter_wattage,
+    inputData.customer_type,
     profitPerKw,
     discountPerKw,
     dealerCost,
     subsidyAmount,
+    enqueuePreview,
   ]);
 
   // =========================================================
@@ -1662,19 +1758,26 @@ const EstimationPanel = ({
               PDF Preview
             </h3>
           </div>
-          <div className="bg-slate-100" style={{ height: "80vh" }}>
-            {previewLoading ? (
+          <div className="relative bg-slate-100" style={{ height: "80vh" }}>
+            {previewUrl ? (
+              <iframe
+                src={`${previewUrl}#zoom=100`}
+                title="PDF Preview"
+                className="w-full h-full border-0"
+              />
+            ) : previewLoading ? (
               <div className="flex h-full items-center justify-center">
                 <Loader2 className="animate-spin text-slate-400" size={32} />
               </div>
-            ) : (
-              previewUrl && (
-                <iframe
-                  src={`${previewUrl}#zoom=100`}
-                  title="PDF Preview"
-                  className="w-full h-full border-0"
-                />
-              )
+            ) : null}
+
+            {previewUrl && previewLoading && (
+              <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center p-3">
+                <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/95 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-600 shadow-sm">
+                  <Loader2 className="animate-spin" size={12} />
+                  Updating preview…
+                </span>
+              </div>
             )}
           </div>
         </div>
