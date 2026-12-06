@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Users,
   Plus,
@@ -24,6 +25,7 @@ import {
   Flame,
   Snowflake,
   Thermometer,
+  ChevronDown,
 } from "lucide-react";
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
@@ -36,8 +38,9 @@ import ShareEstimationModal from "./ShareEstimationModal";
 import FollowUpTemplatePicker from "./FollowUpTemplatePicker";
 
 function previewTemplate(text, keys, values) {
-  return text.replace(/\{\{\s*([\w]+)\s*\}\}/g, (match, key) =>
-    values[keys.indexOf(key)] || match,
+  return text.replace(
+    /\{\{\s*([\w]+)\s*\}\}/g,
+    (match, key) => values[keys.indexOf(key)] || match,
   );
 }
 
@@ -48,18 +51,24 @@ const LEAD_TEMPERATURES = {
       "bg-gradient-to-r from-rose-500 via-red-500 to-orange-500 text-white border-rose-500 shadow-lg shadow-rose-500/40 ring-2 ring-rose-200/70",
     icon: Flame,
     iconClass: "text-white drop-shadow-sm animate-pulse",
+    menuIconClass: "text-rose-500",
+    menuActiveClass: "bg-rose-50 text-rose-600",
   },
   warm: {
     label: "Warm",
     badge: "bg-amber-50 text-amber-700 border-amber-200 shadow-sm",
     icon: Thermometer,
     iconClass: "text-amber-500",
+    menuIconClass: "text-amber-500",
+    menuActiveClass: "bg-amber-50 text-amber-700",
   },
   cold: {
     label: "Cold",
     badge: "bg-sky-50 text-sky-600 border-sky-200",
     icon: Snowflake,
     iconClass: "text-sky-500",
+    menuIconClass: "text-sky-500",
+    menuActiveClass: "bg-sky-50 text-sky-600",
   },
 };
 
@@ -96,6 +105,7 @@ const Leads = () => {
   });
   const [convertPendingLoader, setConvertPendingLoader] = useState(false);
   const [showTodaysVisits, setShowTodaysVisits] = useState(false);
+  const [temperatureMenu, setTemperatureMenu] = useState(null);
 
   const [dispositionModal, setDispositionModal] = useState({
     open: false,
@@ -173,9 +183,19 @@ const Leads = () => {
 
   const followUpPreview = followUpTemplate
     ? [
-        previewTemplate(followUpTemplate.headerText, followUpTemplate.headerVariables, templateFields.headerParams),
-        previewTemplate(followUpTemplate.message, followUpTemplate.bodyVariables, templateFields.bodyParams),
-      ].filter(Boolean).join("\n\n")
+        previewTemplate(
+          followUpTemplate.headerText,
+          followUpTemplate.headerVariables,
+          templateFields.headerParams,
+        ),
+        previewTemplate(
+          followUpTemplate.message,
+          followUpTemplate.bodyVariables,
+          templateFields.bodyParams,
+        ),
+      ]
+        .filter(Boolean)
+        .join("\n\n")
     : followUpRemark;
 
   const handleClearMessage = () => {
@@ -195,10 +215,15 @@ const Leads = () => {
       toast.error("Please enter a follow-up message");
       return;
     }
-    if (followUpTemplate && (
-      [...templateFields.headerParams, ...templateFields.bodyParams].some((value) => !value.trim()) ||
-      (followUpTemplate.mediaFormat && !followUpTemplate.defaultMediaUrl && !templateFields.link.trim())
-    )) {
+    if (
+      followUpTemplate &&
+      ([...templateFields.headerParams, ...templateFields.bodyParams].some(
+        (value) => !value.trim(),
+      ) ||
+        (followUpTemplate.mediaFormat &&
+          !followUpTemplate.defaultMediaUrl &&
+          !templateFields.link.trim()))
+    ) {
       toast.error("Fill in the required Pabbly template fields");
       return;
     }
@@ -489,6 +514,100 @@ const Leads = () => {
       setPageLoading(false);
     }
   };
+
+  // Persists the lead temperature, with an optimistic row update.
+  const handleTemperatureChange = async (lead, temperature) => {
+    const previousTemperature = lead.lead_temperature || "warm";
+
+    setLeads((prev) =>
+      prev.map((item) =>
+        item.id === lead.id ? { ...item, lead_temperature: temperature } : item,
+      ),
+    );
+
+    try {
+      const res = await axios.put(
+        `/api/leads/updateLeadTemp/${lead.id}`,
+        {
+          temp: temperature,
+        },
+        { withCredentials: true },
+      );
+
+      if (res.status !== 200 || !res.data?.success) {
+        throw new Error(res.data?.message || "Failed to update temperature");
+      }
+
+      console.log(`${temperature} saved...`);
+      toast.success(
+        `${LEAD_TEMPERATURES[temperature]?.label || temperature} saved`,
+      );
+    } catch (error) {
+      setLeads((prev) =>
+        prev.map((item) =>
+          item.id === lead.id
+            ? { ...item, lead_temperature: previousTemperature }
+            : item,
+        ),
+      );
+      toast.error(
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to update lead temperature",
+      );
+    }
+  };
+
+  const openTemperatureMenu = (event, lead) => {
+    if (temperatureMenu?.lead?.id === lead.id) {
+      setTemperatureMenu(null);
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const menuWidth = 176;
+    const menuHeight = 120;
+    const left = Math.min(
+      Math.max(rect.left + rect.width / 2 - menuWidth / 2, 8),
+      window.innerWidth - menuWidth - 8,
+    );
+    const desiredTop =
+      rect.bottom + 8 + menuHeight > window.innerHeight
+        ? rect.top - menuHeight - 8
+        : rect.bottom + 8;
+
+    setTemperatureMenu({ lead, top: Math.max(8, desiredTop), left });
+  };
+
+  useEffect(() => {
+    if (!temperatureMenu) return;
+
+    const closeMenu = () => setTemperatureMenu(null);
+    const handlePointerDown = (event) => {
+      if (
+        event.target.closest?.("[data-temperature-menu]") ||
+        event.target.closest?.("[data-temperature-trigger]")
+      ) {
+        return;
+      }
+      closeMenu();
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") closeMenu();
+    };
+
+    window.addEventListener("scroll", closeMenu, true);
+    window.addEventListener("resize", closeMenu);
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("scroll", closeMenu, true);
+      window.removeEventListener("resize", closeMenu);
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [temperatureMenu]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -1124,9 +1243,19 @@ const Leads = () => {
                               lead.lead_temperature,
                             );
                             const TemperatureIcon = temperature.icon;
+                            const isMenuOpen =
+                              temperatureMenu?.lead?.id === lead.id;
                             return (
-                              <span
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[10px] font-black uppercase tracking-wider ${temperature.badge}`}
+                              <button
+                                type="button"
+                                data-temperature-trigger
+                                onClick={(event) =>
+                                  openTemperatureMenu(event, lead)
+                                }
+                                aria-haspopup="listbox"
+                                aria-expanded={isMenuOpen}
+                                aria-label={`Change temperature for ${lead.customer_name}`}
+                                className={`relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[10px] font-black uppercase tracking-wider transition-all hover:shadow-md active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5695] focus-visible:ring-offset-1 ${temperature.badge}`}
                               >
                                 <TemperatureIcon
                                   size={12}
@@ -1134,7 +1263,14 @@ const Leads = () => {
                                   className={temperature.iconClass}
                                 />
                                 {temperature.label}
-                              </span>
+                                <ChevronDown
+                                  size={10}
+                                  strokeWidth={3}
+                                  className={`opacity-70 transition-transform duration-200 ${
+                                    isMenuOpen ? "rotate-180" : ""
+                                  }`}
+                                />
+                              </button>
                             );
                           })()}
                         </td>
@@ -1990,11 +2126,18 @@ const Leads = () => {
               {followUpTemplate && (
                 <div className="space-y-2">
                   {[
-                    ["headerParams", "Header", followUpTemplate.headerVariables],
+                    [
+                      "headerParams",
+                      "Header",
+                      followUpTemplate.headerVariables,
+                    ],
                     ["bodyParams", "Body", followUpTemplate.bodyVariables],
                   ].flatMap(([field, label, keys]) =>
                     keys.map((key, index) => (
-                      <label key={`${field}-${key}`} className="block text-xs text-slate-600">
+                      <label
+                        key={`${field}-${key}`}
+                        className="block text-xs text-slate-600"
+                      >
                         {label} {`{{${key}}}`}
                         <input
                           className="block w-full rounded-xl border border-slate-200 p-2"
@@ -2003,7 +2146,9 @@ const Leads = () => {
                             const value = e.target.value;
                             setTemplateFields((fields) => ({
                               ...fields,
-                              [field]: fields[field].map((old, i) => i === index ? value : old),
+                              [field]: fields[field].map((old, i) =>
+                                i === index ? value : old,
+                              ),
                             }));
                           }}
                         />
@@ -2015,20 +2160,24 @@ const Leads = () => {
                       The default business image will be added automatically.
                     </p>
                   )}
-                  {followUpTemplate.mediaFormat && !followUpTemplate.defaultMediaUrl && (
-                    <label className="block text-xs text-slate-600">
-                      {followUpTemplate.mediaFormat} header URL (public HTTPS)
-                      <input
-                        type="url"
-                        className="block w-full rounded-xl border border-slate-200 p-2"
-                        value={templateFields.link}
-                        onChange={(e) => {
-                          const link = e.target.value;
-                          setTemplateFields((fields) => ({ ...fields, link }));
-                        }}
-                      />
-                    </label>
-                  )}
+                  {followUpTemplate.mediaFormat &&
+                    !followUpTemplate.defaultMediaUrl && (
+                      <label className="block text-xs text-slate-600">
+                        {followUpTemplate.mediaFormat} header URL (public HTTPS)
+                        <input
+                          type="url"
+                          className="block w-full rounded-xl border border-slate-200 p-2"
+                          value={templateFields.link}
+                          onChange={(e) => {
+                            const link = e.target.value;
+                            setTemplateFields((fields) => ({
+                              ...fields,
+                              link,
+                            }));
+                          }}
+                        />
+                      </label>
+                    )}
                 </div>
               )}
 
@@ -2044,7 +2193,9 @@ const Leads = () => {
                       onClick={handleClearMessage}
                       className="text-[9px] font-black uppercase tracking-wider text-slate-400 hover:text-rose-500 transition-colors"
                     >
-                      {followUpTemplate ? "Use custom message instead" : "Clear"}
+                      {followUpTemplate
+                        ? "Use custom message instead"
+                        : "Clear"}
                     </button>
                   )}
                 </div>
@@ -2072,7 +2223,8 @@ const Leads = () => {
               <div className="bg-blue-50/50 rounded-xl p-3 border border-blue-100 text-[11px] text-slate-600 flex items-center gap-2">
                 <Clock size={14} className="text-[#1a5695] shrink-0" />
                 <span>
-                  WhatsApp sending is attempted automatically at the scheduled time.
+                  WhatsApp sending is attempted automatically at the scheduled
+                  time.
                 </span>
               </div>
             </div>
@@ -2113,6 +2265,54 @@ const Leads = () => {
           </div>
         </div>
       )}
+
+      {/* TEMPERATURE DROPDOWN */}
+      {temperatureMenu &&
+        createPortal(
+          <>
+            <div
+              role="listbox"
+              aria-label="Lead temperature"
+              data-temperature-menu
+              className="fixed z-[120] w-44 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl shadow-slate-900/20"
+              style={{ top: temperatureMenu.top, left: temperatureMenu.left }}
+            >
+              {Object.entries(LEAD_TEMPERATURES).map(([value, temperature]) => {
+                const Icon = temperature.icon;
+                const isActive =
+                  (temperatureMenu.lead.lead_temperature || "warm") === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="option"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      handleTemperatureChange(temperatureMenu.lead, value);
+                      setTemperatureMenu(null);
+                    }}
+                    className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[10px] font-black uppercase tracking-wider transition-colors ${
+                      isActive
+                        ? temperature.menuActiveClass
+                        : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
+                    }`}
+                  >
+                    <Icon
+                      size={13}
+                      strokeWidth={2.5}
+                      className={temperature.menuIconClass}
+                    />
+                    {temperature.label}
+                    {isActive && (
+                      <Check size={12} strokeWidth={3} className="ml-auto" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </>,
+          document.body,
+        )}
     </div>
   );
 };
