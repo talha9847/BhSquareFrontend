@@ -76,6 +76,7 @@ const RegistrationsManager = () => {
           address: editingItem.address,
           panel_capacity: editingItem.panel_wattage,
           inverter_capacity: editingItem.inverter_kw,
+          installation_date: editingItem.installation_date || null,
         },
         {
           withCredentials: true,
@@ -108,6 +109,7 @@ const RegistrationsManager = () => {
           withCredentials: true,
         },
       );
+
       const url = window.URL.createObjectURL(new Blob([result.data]));
       const link = document.createElement("a");
       link.href = url;
@@ -327,8 +329,8 @@ const RegistrationsManager = () => {
       {/* --- EDIT MODAL --- */}
       {isEditModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-2xl rounded-[40px] shadow-2xl overflow-hidden border border-white/20">
-            <div className="p-8 border-b border-slate-100 flex justify-between items-center bg-[#1a5695] text-white">
+          <div className="bg-white w-full max-w-2xl max-h-[calc(100dvh-2rem)] rounded-[40px] shadow-2xl overflow-hidden border border-white/20 flex flex-col">
+            <div className="p-6 md:p-8 border-b border-slate-100 flex justify-between items-center bg-[#1a5695] text-white shrink-0">
               <div>
                 <h2 className="text-2xl font-black uppercase tracking-tight">
                   Edit Registration
@@ -347,7 +349,7 @@ const RegistrationsManager = () => {
 
             <form
               onSubmit={handleUpdate}
-              className="p-8 grid grid-cols-1 md:grid-cols-2 gap-6"
+              className="p-6 md:p-8 grid grid-cols-1 md:grid-cols-2 gap-6 overflow-y-auto overscroll-contain flex-1 min-h-0"
             >
               <div className="md:col-span-2">
                 <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block mb-2">
@@ -392,6 +394,27 @@ const RegistrationsManager = () => {
                     setEditingItem({
                       ...editingItem,
                       contact_number: e.target.value,
+                    })
+                  }
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block mb-2">
+                  Installation Date
+                </label>
+                <input
+                  type="date"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-sm font-bold uppercase outline-none focus:border-[#1a5695] transition-all"
+                  value={
+                    editingItem?.installation_date
+                      ? String(editingItem.installation_date).slice(0, 10)
+                      : ""
+                  }
+                  onChange={(e) =>
+                    setEditingItem({
+                      ...editingItem,
+                      installation_date: e.target.value,
                     })
                   }
                 />
