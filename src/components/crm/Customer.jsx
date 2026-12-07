@@ -32,16 +32,14 @@ const Customer = () => {
 
   // MODAL STATES
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [editingCustomer, setEditingCustomer] = useState(null);
 
   const [nameChange, setNameChange] = useState("not_used");
   const [toggle, setToggle] = useState(false);
 
-  const apiUrl = import.meta.env.VITE_API_URL;
-
   const [customer, setCustomer] = useState([]);
   const [id, setId] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [lastCsNo, setLastCsNo] = useState(null);
 
   const [pageLoading, setPageLoading] = useState(true); // NEW: Used for initial fetch
 
@@ -54,6 +52,19 @@ const Customer = () => {
     return "bg-slate-50 text-slate-500 border-slate-100";
   };
 
+  const fetchLastNo = async () => {
+    try {
+      const res = await axios.get("/api/registrations/lastFileNo", {
+        withCredentials: true,
+      });
+
+      if (res.status === 200) {
+        setLastCsNo(res.data.data?.last_cs_no ?? null);
+      }
+    } catch {
+      // Keep the stat blank if the file number is unavailable.
+    }
+  };
   const saveCustomerChanges = async () => {
     try {
       setLoading(true);
@@ -76,7 +87,7 @@ const Customer = () => {
         setIsEditModalOpen(false);
         setLoading(false);
       }
-    } catch (error) {
+    } catch {
       toast.error("Internal server error");
       setIsEditModalOpen(false);
       setLoading(false);
@@ -89,7 +100,7 @@ const Customer = () => {
         withCredentials: true,
       });
       setCustomer(res.data.data);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load customers");
     } finally {
       setPageLoading(false);
@@ -98,6 +109,7 @@ const Customer = () => {
 
   useEffect(() => {
     getCustomers();
+    fetchLastNo();
   }, []);
 
   const handleDelete = async (item) => {
@@ -183,7 +195,7 @@ const Customer = () => {
                 Onboarded clients and installation progress
               </p>
             </div>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <div className="bg-white px-5 py-2.5 rounded-2xl border border-slate-200 flex items-center gap-3 shadow-sm">
                 <div className="p-1.5 bg-blue-50 rounded-lg">
                   <Zap size={14} className="text-[#1a5695] fill-[#1a5695]" />
@@ -194,6 +206,20 @@ const Customer = () => {
                   </p>
                   <span className="text-lg font-black text-[#1a5695]">
                     13.82 kW
+                  </span>
+                </div>
+              </div>
+
+              <div className="bg-white px-5 py-2.5 rounded-2xl border border-slate-200 flex items-center gap-3 shadow-sm">
+                <div className="p-1.5 bg-emerald-50 rounded-lg">
+                  <FileText size={14} className="text-emerald-600" />
+                </div>
+                <div>
+                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">
+                    Last CS No
+                  </p>
+                  <span className="text-lg font-black text-emerald-600">
+                    {lastCsNo || "—"}
                   </span>
                 </div>
               </div>
