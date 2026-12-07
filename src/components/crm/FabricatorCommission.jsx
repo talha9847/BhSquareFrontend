@@ -22,21 +22,36 @@ import { toast } from "react-toastify";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 
-const getEffectiveCommission = (item) => {
-  const assigned = item?.commission;
+const hasAssignedCommission = (item) =>
+  item?.commission !== null &&
+  item?.commission !== undefined &&
+  item?.commission !== "" &&
+  !Number.isNaN(Number(item?.commission));
 
-  if (
-    assigned !== null &&
-    assigned !== undefined &&
-    assigned !== "" &&
-    !Number.isNaN(Number(assigned))
-  ) {
-    return Number(assigned);
+const getEffectiveCommission = (item) => {
+  if (hasAssignedCommission(item)) {
+    return Number(item.commission);
   }
 
   return (
     (Number(item?.total_kw) || 0) * (Number(item?.commission_per_kw) || 0)
   );
+};
+
+const getEffectiveRate = (item) => {
+  const totalKw = Number(item?.total_kw) || 0;
+
+  if (hasAssignedCommission(item) && totalKw > 0) {
+    return Number(item.commission) / totalKw;
+  }
+
+  return Number(item?.commission_per_kw) || 0;
+};
+
+const toInputValue = (value) => {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return "";
+  return String(Number(numeric.toFixed(2)));
 };
 
 const formatCurrency = (value) =>
@@ -75,6 +90,7 @@ const FabricatorCommission = () => {
   const [activeItem, setActiveItem] = useState(null);
 
   // Form State
+  const [rateValue, setRateValue] = useState("");
   const [commissionValue, setCommissionValue] = useState("");
   const [status, setStatus] = useState("pending");
 
@@ -88,7 +104,7 @@ const FabricatorCommission = () => {
         },
       );
       if (res.status === 200) setLeads(res.data.data);
-    } catch (error) {
+    } catch {
       toast.error("Failed to load records");
     } finally {
       setTableLoading(false);
@@ -170,18 +186,41 @@ const FabricatorCommission = () => {
   const handleOpenModal = (item) => {
     setActiveItem(item);
 
-    const calculated =
-      parseFloat(item.commission_per_kw || 0) * parseFloat(item.total_kw || 0);
-    const hasAssignedCommission =
-      item.commission !== null &&
-      item.commission !== undefined &&
-      item.commission !== "";
+    const totalKw = Number(item.total_kw) || 0;
+    const assigned = hasAssignedCommission(item);
+    const baseRate = Number(item.commission_per_kw) || 0;
+    const totalAmount = assigned ? Number(item.commission) : baseRate * totalKw;
 
-    setCommissionValue(
-      hasAssignedCommission ? item.commission : calculated.toFixed(2),
-    );
+    // If a commission amount already exists, derive the rate from it so the
+    // modal always opens with rate and amount in sync.
+    setRateValue(toInputValue(assigned ? getEffectiveRate(item) : baseRate));
+    setCommissionValue(toInputValue(totalAmount));
     setStatus(item.status || "pending");
     setIsModalOpen(true);
+  };
+
+  const handleRateChange = (e) => {
+    const nextRate = e.target.value;
+    const totalKw = Number(activeItem?.total_kw) || 0;
+    const numericRate = parseFloat(nextRate);
+
+    setRateValue(nextRate);
+    setCommissionValue(
+      Number.isNaN(numericRate) ? "" : toInputValue(numericRate * totalKw),
+    );
+  };
+
+  const handleAmountChange = (e) => {
+    const nextAmount = e.target.value;
+    const totalKw = Number(activeItem?.total_kw) || 0;
+    const numericAmount = parseFloat(nextAmount);
+
+    setCommissionValue(nextAmount);
+    setRateValue(
+      Number.isNaN(numericAmount) || totalKw <= 0
+        ? ""
+        : toInputValue(numericAmount / totalKw),
+    );
   };
 
   const handleUpdate = async (e) => {
@@ -193,6 +232,7 @@ const FabricatorCommission = () => {
         `/api/wiring/updateFabricatorCommission/${activeItem.id}`,
         {
           commission: commissionValue,
+          commission_per_kw: rateValue === "" ? 0 : Number(rateValue),
           status: status,
         },
         { withCredentials: true },
@@ -203,7 +243,7 @@ const FabricatorCommission = () => {
         setIsModalOpen(false);
         getCommissionData();
       }
-    } catch (error) {
+    } catch {
       toast.error("Update failed");
     } finally {
       setBtnLoading(false);
@@ -498,10 +538,7 @@ const FabricatorCommission = () => {
                   <tbody className="divide-y divide-slate-100">
                     {filteredItems.map((item) => {
                       const amount = getEffectiveCommission(item);
-                      const isAssigned =
-                        item.commission !== null &&
-                        item.commission !== undefined &&
-                        item.commission !== "";
+                      const isAssigned = hasAssignedCommission(item);
 
                       return (
                         <tr
@@ -543,7 +580,7 @@ const FabricatorCommission = () => {
 
                           <td className="px-6 py-4">
                             <span className="font-bold text-slate-600 text-sm">
-                              {formatCurrency(item.commission_per_kw)}
+                              {formatCurrency(getEffectiveRate(item))}
                             </span>
                           </td>
 
@@ -628,22 +665,23 @@ const FabricatorCommission = () => {
                 </p>
                 <div className="flex justify-between items-center gap-4">
                   <span className="text-xs font-bold text-slate-600">
-                    {formatNumber(activeItem?.total_kw)} KW ×{" "}
-                    {formatCurrency(activeItem?.commission_per_kw)}
+                    {formatNumber(activeItem?.total_kw)} KW × ₹
+                    {formatNumber(rateValue)}
                   </span>
                   <span className="text-base font-black text-[#1a5695]">
-                    {formatCurrency(
-                      (Number(activeItem?.total_kw) || 0) *
-                        (Number(activeItem?.commission_per_kw) || 0),
-                    )}
+                    {formatCurrency(commissionValue)}
                   </span>
                 </div>
+                <p className="text-[9px] font-bold text-slate-400 mt-2">
+                  Edit the rate to update the total, or edit the total to
+                  recalculate the rate.
+                </p>
               </div>
 
               <form onSubmit={handleUpdate} className="space-y-6">
                 <div>
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">
-                    Commission Amount (Manual Edit Allowed)
+                    Commission Rate (₹ / kW)
                   </label>
                   <div className="relative">
                     <IndianRupee
@@ -653,8 +691,32 @@ const FabricatorCommission = () => {
                     <input
                       type="number"
                       step="any"
+                      min="0"
+                      value={rateValue}
+                      onChange={handleRateChange}
+                      className="w-full bg-slate-50 border border-slate-100 rounded-2xl pl-12 pr-16 py-3.5 text-sm font-bold outline-none focus:bg-white focus:border-[#1a5695] transition-all"
+                    />
+                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[9px] font-black uppercase tracking-wider text-slate-400">
+                      / kW
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">
+                    Total Commission Amount (Manual Edit Allowed)
+                  </label>
+                  <div className="relative">
+                    <IndianRupee
+                      className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                      size={16}
+                    />
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
                       value={commissionValue}
-                      onChange={(e) => setCommissionValue(e.target.value)}
+                      onChange={handleAmountChange}
                       className="w-full bg-slate-50 border border-slate-100 rounded-2xl pl-12 pr-4 py-3.5 text-sm font-bold outline-none focus:bg-white focus:border-[#1a5695] transition-all"
                     />
                   </div>
