@@ -107,6 +107,14 @@ const Leads = () => {
   const [showTodaysVisits, setShowTodaysVisits] = useState(false);
   const [temperatureMenu, setTemperatureMenu] = useState(null);
 
+  // Note popup state
+  const [noteModal, setNoteModal] = useState({
+    open: false,
+    lead: null,
+  });
+  const [leadNote, setLeadNote] = useState("");
+  const [noteSaving, setNoteSaving] = useState(false);
+
   const [dispositionModal, setDispositionModal] = useState({
     open: false,
     lead: null,
@@ -623,23 +631,39 @@ const Leads = () => {
     getLeadsByStatus(activeTab);
   }, [activeTab]);
 
-  // =========================================================
-  // VISIT DATE STYLING
-  // =========================================================
-  const getDateStyle = (dateString, siteVisited) => {
-    if (!dateString) return "text-slate-400";
-    const visitDate = new Date(dateString);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    visitDate.setHours(0, 0, 0, 0);
-    const diffDays = Math.ceil((visitDate - today) / (1000 * 60 * 60 * 24));
+  const updateNote = async (leadId, note) => {
+    try {
+      setNoteSaving(true);
+      const res = await axios.put(
+        `/api/lead/updateNote/${leadId}`,
+        { note },
+        { withCredentials: true },
+      );
 
-    if (siteVisited) return "text-blue-600 font-bold";
-    if (diffDays < 0) return "text-red-700 font-black animate-blink";
-    if (diffDays <= 2) return "text-amber-600 font-bold";
-    return "text-emerald-600 font-medium";
+      if (res.status !== 200 || res.data?.success === false) {
+        throw new Error(res.data?.message || "Failed to update note");
+      }
+
+      // Keep the table note preview in sync without a full reload
+      setLeads((prev) =>
+        prev.map((lead) =>
+          lead.id === leadId ? { ...lead, notes: note } : lead,
+        ),
+      );
+
+      console.log("Note:", note);
+      toast.success("Note saved successfully");
+      setNoteModal({ open: false, lead: null });
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to save note",
+      );
+    } finally {
+      setNoteSaving(false);
+    }
   };
-
   // =========================================================
   // SUBMIT ADD / EDIT LEAD
   // =========================================================
@@ -959,6 +983,15 @@ const Leads = () => {
     });
   }, [leads, activeTab, showTodaysVisits, searchQuery, sourceMap]);
 
+  // Hot first, then warm, then cold
+  const sortedLeads = useMemo(() => {
+    const rank = { hot: 0, warm: 1, cold: 2 };
+    return [...filteredLeads].sort(
+      (a, b) =>
+        (rank[a.lead_temperature] ?? 1) - (rank[b.lead_temperature] ?? 1),
+    );
+  }, [filteredLeads]);
+
   // =========================================================
   // RENDER
   // =========================================================
@@ -1098,17 +1131,20 @@ const Leads = () => {
                       <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
                         Address
                       </th>
-                      <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
-                        Visit Date
-                      </th>
                       <th className="text-center px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
                         Temperature
                       </th>
                       <th className="text-center px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
                         Source
                       </th>
+                      <th className="text-center px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
+                        Note
+                      </th>
                       <th className="px-4 py-3 text-[9px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
                         Capacity
+                      </th>
+                      <th className="px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100 text-center">
+                        Visit Date
                       </th>
                       <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100 text-center">
                         Action
@@ -1116,7 +1152,7 @@ const Leads = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-50">
-                    {filteredLeads.map((lead) => (
+                    {sortedLeads.map((lead) => (
                       <tr
                         key={lead.id}
                         className={`group transition-all ${
@@ -1194,48 +1230,6 @@ const Leads = () => {
                           </div>
                         </td>
 
-                        {/* VISIT DATE + tick */}
-                        <td className="px-6 py-5 whitespace-nowrap">
-                          <div className="flex flex-col gap-1">
-                            <div className="flex items-center gap-2">
-                              <span
-                                className={`text-[11px] font-black px-2 py-0.5 rounded-md uppercase tracking-tighter ${getDateStyle(
-                                  lead.site_visit_date,
-                                  lead.site_visited,
-                                )}`}
-                              >
-                                {lead.site_visit_date || "—"}
-                              </span>
-                              <button
-                                onClick={() => toggleFlag(lead, "site_visited")}
-                                title={
-                                  lead.site_visited
-                                    ? "Site visited — click to unmark"
-                                    : "Mark site as visited"
-                                }
-                                className={`inline-flex items-center justify-center w-5 h-5 rounded-full border transition-all ${
-                                  lead.site_visited
-                                    ? "bg-blue-500 border-blue-500 text-white shadow-sm"
-                                    : "bg-white border-slate-300 text-slate-300 hover:border-blue-400 hover:text-blue-500"
-                                }`}
-                              >
-                                <Check size={12} strokeWidth={3} />
-                              </button>
-                            </div>
-                            <span
-                              className={`text-[9px] font-bold uppercase ${
-                                lead.site_visited
-                                  ? "text-blue-500"
-                                  : "text-slate-400"
-                              }`}
-                            >
-                              {lead.site_visited
-                                ? "✓ Visited"
-                                : "Visit schedule"}
-                            </span>
-                          </div>
-                        </td>
-
                         {/* LEAD TEMPERATURE */}
                         <td className="px-4 py-3 text-center whitespace-nowrap">
                           {(() => {
@@ -1276,10 +1270,34 @@ const Leads = () => {
                         </td>
 
                         {/* SOURCE */}
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <span className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-xl text-[10px] font-black uppercase tracking-widest border border-slate-200/50">
+                        <td className="px-4 py-3 text-center whitespace-nowrap">
+                          <span
+                            className="inline-block align-middle max-w-[120px] truncate px-3 py-1.5 bg-slate-100 text-slate-600 rounded-xl text-[10px] font-black uppercase tracking-widest border border-slate-200/50"
+                            title={sourceMap[lead.source_id] || "Direct"}
+                          >
                             {sourceMap[lead.source_id] || "Direct"}
                           </span>
+                        </td>
+
+                        {/* NOTE */}
+                        <td className="px-4 py-3">
+                          <button
+                            onClick={() => {
+                              setLeadNote(lead.notes || "");
+                              setNoteModal({ open: true, lead });
+                            }}
+                            title={lead.notes || "Add note"}
+                            className={`flex items-center gap-1.5 w-full max-w-[120px] text-left px-2 py-1.5 rounded-lg border transition-all ${
+                              lead.notes
+                                ? "bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100"
+                                : "bg-slate-50 border-slate-200 text-slate-400 hover:border-amber-300 hover:text-amber-500"
+                            }`}
+                          >
+                            <ClipboardList size={13} className="shrink-0" />
+                            <span className="truncate min-w-0 text-[10px] font-bold uppercase tracking-tight">
+                              {lead.notes || "Add note"}
+                            </span>
+                          </button>
                         </td>
 
                         {/* CAPACITY + tick */}
@@ -1320,6 +1338,30 @@ const Leads = () => {
                               ? "Est. sent"
                               : "Est. pending"}
                           </span>
+                        </td>
+
+                        {/* VISIT DATE + tick (tick only) */}
+                        <td className="px-4 py-3 text-center whitespace-nowrap">
+                          <button
+                            onClick={() => toggleFlag(lead, "site_visited")}
+                            title={
+                              lead.site_visited
+                                ? "Site visited — click to unmark"
+                                : "Mark site as visited"
+                            }
+                            aria-label={
+                              lead.site_visited
+                                ? "Site visited — click to unmark"
+                                : "Mark site as visited"
+                            }
+                            className={`inline-flex items-center justify-center w-5 h-5 rounded-full border transition-all ${
+                              lead.site_visited
+                                ? "bg-blue-500 border-blue-500 text-white shadow-sm"
+                                : "bg-white border-slate-300 text-slate-300 hover:border-blue-400 hover:text-blue-500"
+                            }`}
+                          >
+                            <Check size={12} strokeWidth={3} />
+                          </button>
                         </td>
 
                         {/* ACTIONS */}
@@ -1412,7 +1454,7 @@ const Leads = () => {
                     ))}
                   </tbody>
                 </table>
-                {filteredLeads.length === 0 && (
+                {sortedLeads.length === 0 && (
                   <div className="p-12 text-center text-slate-400 text-sm italic">
                     No leads found in this category.
                   </div>
@@ -2261,6 +2303,79 @@ const Leads = () => {
                   </>
                 )}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================
+          NOTE MODAL
+      ========================================================= */}
+      {noteModal.open && noteModal.lead && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white w-full max-w-md rounded-[32px] shadow-2xl overflow-hidden animate-in zoom-in duration-200">
+            <div className="bg-amber-500 p-5 text-white flex justify-between items-center">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+                  <ClipboardList size={20} />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold uppercase tracking-tight">
+                    Note
+                  </h2>
+                  <p className="text-white/80 text-[11px] font-bold">
+                    {noteModal.lead.customer_name}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setNoteModal({ open: false, lead: null })}
+                className="hover:bg-white/10 p-2 rounded-full transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-400 ml-1 uppercase flex items-center gap-1">
+                  <ClipboardList size={10} /> Note
+                </label>
+                <textarea
+                  rows="5"
+                  autoFocus
+                  placeholder="Write a note..."
+                  value={leadNote}
+                  onChange={(e) => setLeadNote(e.target.value)}
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 outline-none resize-none focus:border-amber-500 focus:bg-white transition-all"
+                />
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setNoteModal({ open: false, lead: null })}
+                  className="flex-1 px-4 py-3 rounded-xl font-bold text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => updateNote(noteModal.lead.id, leadNote)}
+                  disabled={noteSaving}
+                  className="flex-[2] px-4 py-3 rounded-xl font-black text-white bg-amber-500 hover:bg-amber-600 transition-all shadow-lg flex items-center justify-center gap-2 uppercase text-[11px] tracking-wider disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {noteSaving ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <Check size={16} />
+                      Save
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>
