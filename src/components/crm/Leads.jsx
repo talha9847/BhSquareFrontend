@@ -635,7 +635,7 @@ const Leads = () => {
     try {
       setNoteSaving(true);
       const res = await axios.put(
-        `/api/lead/updateNote/${leadId}`,
+        `/api/leads/updateNote/${leadId}`,
         { note },
         { withCredentials: true },
       );
