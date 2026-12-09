@@ -80,10 +80,8 @@ const Leads = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [sourceName, setSourceName] = useState("");
   const [sources, setSources] = useState([]);
   const [sourceMap, setSourceMap] = useState({});
-  const [isSourceModalOpen, setIsSourceModalOpen] = useState(false);
   const [loadSaveLead, setLoadSaveLead] = useState(false);
   const [activeTab, setActiveTab] = useState("pending");
   const [disPositionId, setDispositionId] = useState(0);
@@ -457,28 +455,6 @@ const Leads = () => {
   // =========================================================
   // ADD SOURCE
   // =========================================================
-  const addSource = async () => {
-    try {
-      setLoadSaveLead(true);
-      const res = await axios.post(
-        `/api/sources/addSource`,
-        { name: sourceName },
-        { withCredentials: true },
-      );
-      if (res.status == 201) {
-        getSources();
-        toast.success("Source added successfully");
-        setLoadSaveLead(false);
-        setIsSourceModalOpen(false);
-        setSourceName("");
-      }
-    } catch (error) {
-      toast.error("internal server error");
-      setLoadSaveLead(false);
-      setIsSourceModalOpen(false);
-      setSourceName("");
-    }
-  };
 
   const {
     register,
@@ -656,9 +632,7 @@ const Leads = () => {
       setNoteModal({ open: false, lead: null });
     } catch (error) {
       toast.error(
-        error.response?.data?.message ||
-          error.message ||
-          "Failed to save note",
+        error.response?.data?.message || error.message || "Failed to save note",
       );
     } finally {
       setNoteSaving(false);
@@ -1128,18 +1102,18 @@ const Leads = () => {
                       <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
                         Date Created
                       </th>
-<th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
-                         Address
-                       </th>
-                       <th className="text-center px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
-                         Note
-                       </th>
-                       <th className="text-center px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
-                         Temperature
-                       </th>
-                       <th className="text-center px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
-                         Source
-                       </th>
+                      <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
+                        Address
+                      </th>
+                      <th className="text-center px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
+                        Note
+                      </th>
+                      <th className="text-center px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
+                        Temperature
+                      </th>
+                      <th className="text-center px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
+                        Source
+                      </th>
                       <th className="px-4 py-3 text-[9px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
                         Capacity
                       </th>
@@ -1156,9 +1130,9 @@ const Leads = () => {
                       <tr
                         key={lead.id}
                         className={`group transition-all ${
-lead.lead_temperature === "hot"
-                             ? "bg-white hover:bg-slate-50/80"
-                             : lead.lead_temperature === "cold"
+                          lead.lead_temperature === "hot"
+                            ? "bg-white hover:bg-slate-50/80"
+                            : lead.lead_temperature === "cold"
                               ? "bg-slate-50/50 hover:bg-slate-50"
                               : "hover:bg-slate-50/80"
                         }`}
@@ -1356,7 +1330,7 @@ lead.lead_temperature === "hot"
                             }
                             className={`inline-flex items-center justify-center w-5 h-5 rounded-full border transition-all ${
                               lead.site_visited
-                                ? "bg-blue-500 border-blue-500 text-white shadow-sm"
+                                ? "bg-[#1a5695] border-blue-500 text-white shadow-sm"
                                 : "bg-white border-slate-300 text-slate-300 hover:border-blue-400 hover:text-blue-500"
                             }`}
                           >
@@ -1468,47 +1442,6 @@ lead.lead_temperature === "hot"
       {/* =========================================================
           ADD SOURCE MODAL
       ========================================================= */}
-      {isSourceModalOpen && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="bg-white w-full max-w-sm rounded-[32px] shadow-2xl overflow-hidden animate-in zoom-in duration-200">
-            <div className="bg-slate-800 p-6 text-white flex justify-between items-center">
-              <h2 className="text-lg font-bold">Add New Source</h2>
-              <button
-                onClick={() => setIsSourceModalOpen(false)}
-                className="hover:bg-white/10 p-2 rounded-full"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <div className="p-6">
-              <label className="text-[10px] font-bold text-slate-400 uppercase mb-2 block ml-1">
-                Source Name
-              </label>
-              <input
-                autoFocus
-                value={sourceName}
-                onChange={(e) => setSourceName(e.target.value.toUpperCase())}
-                placeholder="Enter source name..."
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 outline-none focus:border-slate-800"
-              />
-              <button
-                onClick={addSource}
-                disabled={loadSaveLead}
-                className="w-full mt-4 py-3 bg-slate-800 text-white rounded-xl font-bold hover:bg-slate-900 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
-              >
-                {loadSaveLead ? (
-                  <>
-                    <Loader2 className="animate-spin h-4 w-4" />
-                    Saving...
-                  </>
-                ) : (
-                  "Save Source"
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* =========================================================
           WHATSAPP POPUP (small — asks for number)
@@ -2314,7 +2247,7 @@ lead.lead_temperature === "hot"
       {noteModal.open && noteModal.lead && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
           <div className="bg-white w-full max-w-md rounded-[32px] shadow-2xl overflow-hidden animate-in zoom-in duration-200">
-            <div className="bg-blue-500 p-5 text-white flex justify-between items-center">
+            <div className="bg-[#1a5695] p-5 text-white flex justify-between items-center">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
                   <ClipboardList size={20} />
@@ -2361,7 +2294,7 @@ lead.lead_temperature === "hot"
                 <button
                   onClick={() => updateNote(noteModal.lead.id, leadNote)}
                   disabled={noteSaving}
-                  className="flex-[2] px-4 py-3 rounded-xl font-black text-white bg-blue-500 hover:bg-blue-600 transition-all shadow-lg flex items-center justify-center gap-2 uppercase text-[11px] tracking-wider disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="flex-[2] px-4 py-3 rounded-xl font-black text-white bg-[#1a5695] hover:bg-blue-600 transition-all shadow-lg flex items-center justify-center gap-2 uppercase text-[11px] tracking-wider disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {noteSaving ? (
                     <>
