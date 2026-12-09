@@ -1128,18 +1128,18 @@ const Leads = () => {
                       <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
                         Date Created
                       </th>
-                      <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
-                        Address
-                      </th>
-                      <th className="text-center px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
-                        Temperature
-                      </th>
-                      <th className="text-center px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
-                        Source
-                      </th>
-                      <th className="text-center px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
-                        Note
-                      </th>
+<th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
+                         Address
+                       </th>
+                       <th className="text-center px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
+                         Note
+                       </th>
+                       <th className="text-center px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
+                         Temperature
+                       </th>
+                       <th className="text-center px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
+                         Source
+                       </th>
                       <th className="px-4 py-3 text-[9px] font-black text-slate-400 uppercase tracking-[0.15em] border-b border-slate-100">
                         Capacity
                       </th>
@@ -1156,9 +1156,9 @@ const Leads = () => {
                       <tr
                         key={lead.id}
                         className={`group transition-all ${
-                          lead.lead_temperature === "hot"
-                            ? "bg-rose-50/70 hover:bg-rose-50"
-                            : lead.lead_temperature === "cold"
+lead.lead_temperature === "hot"
+                             ? "bg-white hover:bg-slate-50/80"
+                             : lead.lead_temperature === "cold"
                               ? "bg-slate-50/50 hover:bg-slate-50"
                               : "hover:bg-slate-50/80"
                         }`}
@@ -1230,6 +1230,27 @@ const Leads = () => {
                           </div>
                         </td>
 
+                        {/* NOTE */}
+                        <td className="px-4 py-3">
+                          <button
+                            onClick={() => {
+                              setLeadNote(lead.notes || "");
+                              setNoteModal({ open: true, lead });
+                            }}
+                            title={lead.notes || "Add note"}
+                            className={`flex items-center gap-1.5 w-full max-w-[120px] text-left px-2 py-1.5 rounded-lg border transition-all ${
+                              lead.notes
+                                ? "bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100"
+                                : "bg-slate-50 border-slate-200 text-slate-400 hover:border-blue-300 hover:text-blue-500"
+                            }`}
+                          >
+                            <ClipboardList size={13} className="shrink-0" />
+                            <span className="truncate min-w-0 text-[10px] font-bold uppercase tracking-tight">
+                              {lead.notes || "Add note"}
+                            </span>
+                          </button>
+                        </td>
+
                         {/* LEAD TEMPERATURE */}
                         <td className="px-4 py-3 text-center whitespace-nowrap">
                           {(() => {
@@ -1277,27 +1298,6 @@ const Leads = () => {
                           >
                             {sourceMap[lead.source_id] || "Direct"}
                           </span>
-                        </td>
-
-                        {/* NOTE */}
-                        <td className="px-4 py-3">
-                          <button
-                            onClick={() => {
-                              setLeadNote(lead.notes || "");
-                              setNoteModal({ open: true, lead });
-                            }}
-                            title={lead.notes || "Add note"}
-                            className={`flex items-center gap-1.5 w-full max-w-[120px] text-left px-2 py-1.5 rounded-lg border transition-all ${
-                              lead.notes
-                                ? "bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100"
-                                : "bg-slate-50 border-slate-200 text-slate-400 hover:border-amber-300 hover:text-amber-500"
-                            }`}
-                          >
-                            <ClipboardList size={13} className="shrink-0" />
-                            <span className="truncate min-w-0 text-[10px] font-bold uppercase tracking-tight">
-                              {lead.notes || "Add note"}
-                            </span>
-                          </button>
                         </td>
 
                         {/* CAPACITY + tick */}
@@ -2314,7 +2314,7 @@ const Leads = () => {
       {noteModal.open && noteModal.lead && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
           <div className="bg-white w-full max-w-md rounded-[32px] shadow-2xl overflow-hidden animate-in zoom-in duration-200">
-            <div className="bg-amber-500 p-5 text-white flex justify-between items-center">
+            <div className="bg-blue-500 p-5 text-white flex justify-between items-center">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
                   <ClipboardList size={20} />
@@ -2347,7 +2347,7 @@ const Leads = () => {
                   placeholder="Write a note..."
                   value={leadNote}
                   onChange={(e) => setLeadNote(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 outline-none resize-none focus:border-amber-500 focus:bg-white transition-all"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 outline-none resize-none focus:border-blue-500 focus:bg-white transition-all"
                 />
               </div>
 
@@ -2361,7 +2361,7 @@ const Leads = () => {
                 <button
                   onClick={() => updateNote(noteModal.lead.id, leadNote)}
                   disabled={noteSaving}
-                  className="flex-[2] px-4 py-3 rounded-xl font-black text-white bg-amber-500 hover:bg-amber-600 transition-all shadow-lg flex items-center justify-center gap-2 uppercase text-[11px] tracking-wider disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="flex-[2] px-4 py-3 rounded-xl font-black text-white bg-blue-500 hover:bg-blue-600 transition-all shadow-lg flex items-center justify-center gap-2 uppercase text-[11px] tracking-wider disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {noteSaving ? (
                     <>
