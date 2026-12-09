@@ -1330,7 +1330,7 @@ const Leads = () => {
                             }
                             className={`inline-flex items-center justify-center w-5 h-5 rounded-full border transition-all ${
                               lead.site_visited
-                                ? "bg-[#1a5695] border-blue-500 text-white shadow-sm"
+                                ? "bg-[#1a5695] border-[#1a5695] text-white shadow-sm"
                                 : "bg-white border-slate-300 text-slate-300 hover:border-blue-400 hover:text-blue-500"
                             }`}
                           >
