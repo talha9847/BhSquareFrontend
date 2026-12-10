@@ -11,6 +11,7 @@ import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import LeadNote from "./LeadNote";
 
 const LoanPage = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -44,6 +45,22 @@ const LoanPage = () => {
   useEffect(() => {
     getLoanData();
   }, []);
+
+  const handleLeadNoteSaved = (leadId, note) => {
+    setLoans((prev) =>
+      prev.map((item) =>
+        item.customer?.lead?.id === leadId
+          ? {
+              ...item,
+              customer: {
+                ...item.customer,
+                lead: { ...item.customer.lead, notes: note },
+              },
+            }
+          : item,
+      ),
+    );
+  };
 
   // --------------------------------------------------
   // SEARCH
@@ -131,6 +148,9 @@ const LoanPage = () => {
                       <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">
                         Contact
                       </th>
+                      <th className="px-6 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 whitespace-nowrap">
+                        Notes
+                      </th>
 
                       <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">
                         Loan Status
@@ -192,6 +212,14 @@ const LoanPage = () => {
                                 {lead?.contact_number || "N/A"}
                               </span>
                             </td>
+                            <td className="px-6 py-4 text-center">
+                              <LeadNote
+                                leadId={lead?.id}
+                                note={lead?.notes}
+                                customerName={lead?.customer_name}
+                                onSaved={handleLeadNoteSaved}
+                              />
+                            </td>
 
                             {/* LOAN STATUS */}
                             <td className="px-6 py-4 text-center">
@@ -247,7 +275,7 @@ const LoanPage = () => {
                     ) : (
                       /* NO DATA */
                       <tr>
-                        <td colSpan="5" className="px-6 py-20 text-center">
+                        <td colSpan="6" className="px-6 py-20 text-center">
                           <div className="flex flex-col items-center justify-center">
                             <div className="bg-slate-100 p-4 rounded-full mb-4">
                               <Package className="w-8 h-8 text-slate-300" />

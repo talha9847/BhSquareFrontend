@@ -20,6 +20,7 @@ import Sidebar from "./Sidebar";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import LeadNote from "./LeadNote";
 
 const Fabrication = () => {
   const navigate = useNavigate();
@@ -129,6 +130,14 @@ const Fabrication = () => {
     item.customer_name?.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
+  const handleLeadNoteSaved = (leadId, note) => {
+    setFabrications((prev) =>
+      prev.map((item) =>
+        item.lead_id === leadId ? { ...item, notes: note } : item,
+      ),
+    );
+  };
+
   return (
     <div className="crm-shell min-h-screen bg-slate-50 flex">
       <Sidebar
@@ -193,6 +202,9 @@ const Fabrication = () => {
                     <tr>
                       <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">
                         Customer
+                      </th>
+                      <th className="px-6 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">
+                        Notes
                       </th>
                       <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">
                         Fabricator
@@ -279,6 +291,15 @@ const Fabrication = () => {
                               {item.installation_type?.substring(0, 3)}
                             </span>
                           </div>
+                        </td>
+
+                        <td className="px-6 py-4 text-center">
+                          <LeadNote
+                            leadId={item.lead_id}
+                            note={item.notes}
+                            customerName={item.customer_name}
+                            onSaved={handleLeadNoteSaved}
+                          />
                         </td>
                         <td
                           onClick={() => handleFabClick(item)}

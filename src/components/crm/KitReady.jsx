@@ -23,6 +23,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useForm } from "react-hook-form";
 import Swal from "sweetalert2";
+import LeadNote from "./LeadNote";
 
 const KitReady = () => {
   const apiUrl = import.meta.env.VITE_API_URL;
@@ -415,6 +416,22 @@ const KitReady = () => {
     );
   });
 
+  const handleLeadNoteSaved = (leadId, note) => {
+    setCustomers((prev) =>
+      prev.map((item) =>
+        item.customer?.lead?.id === leadId
+          ? {
+              ...item,
+              customer: {
+                ...item.customer,
+                lead: { ...item.customer.lead, notes: note },
+              },
+            }
+          : item,
+      ),
+    );
+  };
+
   return (
     <div className="crm-shell min-h-screen bg-slate-50 flex">
       <Sidebar
@@ -504,8 +521,14 @@ const KitReady = () => {
                       </th>
 
                       {statusFilter == "delay" && (
-                        <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">
+                        <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center whitespace-nowrap">
                           Note
+                        </th>
+                      )}
+
+                      {statusFilter != "delay" && (
+                        <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center whitespace-nowrap">
+                          Notes
                         </th>
                       )}
                       <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">
@@ -592,8 +615,18 @@ const KitReady = () => {
                           </td>
 
                           {statusFilter == "delay" && (
-                            <td className="px-6 py-5 text-[12px] text-center">
+                            <td className="px-6 py-4 text-center text-[12px]">
                               {c.note}
+                            </td>
+                          )}
+                          {statusFilter != "delay" && (
+                            <td className="px-6 py-4 text-center">
+                              <LeadNote
+                                leadId={c.customer?.lead?.id}
+                                note={c.customer?.lead?.notes}
+                                customerName={c.customer?.lead?.customer_name}
+                                onSaved={handleLeadNoteSaved}
+                              />
                             </td>
                           )}
 
@@ -766,7 +799,7 @@ const KitReady = () => {
                     ) : (
                       /* NO DATA FOUND ROW */
                       <tr>
-                        <td colSpan="4" className="px-6 py-20 text-center">
+                        <td colSpan="6" className="px-6 py-20 text-center">
                           <div className="flex flex-col items-center justify-center">
                             <div className="bg-slate-100 p-4 rounded-full mb-4">
                               <Package className="w-8 h-8 text-slate-300" />

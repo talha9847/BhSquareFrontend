@@ -18,6 +18,7 @@ import Sidebar from "./Sidebar";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import LeadNote from "./LeadNote";
 
 const Wiring = () => {
   const navigate = useNavigate();
@@ -109,6 +110,14 @@ const Wiring = () => {
     item.customer_name?.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
+  const handleLeadNoteSaved = (leadId, note) => {
+    setWiringLogs((prev) =>
+      prev.map((item) =>
+        item.lead_id === leadId ? { ...item, notes: note } : item,
+      ),
+    );
+  };
+
   return (
     <div className="crm-shell min-h-screen bg-slate-50 flex">
       <Sidebar
@@ -177,6 +186,9 @@ const Wiring = () => {
                       </th>
                       <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">
                         Customer
+                      </th>
+                      <th className="px-6 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">
+                        Notes
                       </th>
                       <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">
                         Technician
@@ -250,7 +262,14 @@ const Wiring = () => {
                               </span>
                             </div>
                           </td>
-
+                          <td className="px-6 py-4 text-center">
+                            <LeadNote
+                              leadId={item.lead_id}
+                              note={item.notes}
+                              customerName={item.customer_name}
+                              onSaved={handleLeadNoteSaved}
+                            />
+                          </td>
                           {/* UPDATED TECHNICIAN COLUMN */}
                           <td className="px-6 py-4">
                             <div

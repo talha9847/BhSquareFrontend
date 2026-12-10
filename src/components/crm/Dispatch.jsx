@@ -21,6 +21,7 @@ import Sidebar from "./Sidebar";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
+import LeadNote from "./LeadNote";
 
 const Dispatch = () => {
   const navigate = useNavigate();
@@ -112,6 +113,12 @@ const Dispatch = () => {
       d.vehicle?.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
+  const handleLeadNoteSaved = (leadId, note) => {
+    setDispatches((prev) =>
+      prev.map((d) => (d.lead_id === leadId ? { ...d, notes: note } : d)),
+    );
+  };
+
   return (
     <div className="crm-shell min-h-screen bg-slate-50 flex">
       <Sidebar
@@ -193,6 +200,9 @@ const Dispatch = () => {
                         <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase border-b border-slate-100">
                           Customer & Site
                         </th>
+                        <th className="px-6 py-5 text-center text-[10px] font-black text-slate-400 uppercase border-b border-slate-100 whitespace-nowrap">
+                          Notes
+                        </th>
                         <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase border-b border-slate-100">
                           Logistics
                         </th>
@@ -261,6 +271,15 @@ const Dispatch = () => {
                                 {d.installation_type?.substring(0, 3)}
                               </span>
                             </div>
+                          </td>
+
+                          <td className="px-6 py-4 text-center">
+                            <LeadNote
+                              leadId={d.lead_id}
+                              note={d.notes}
+                              customerName={d.customer_name}
+                              onSaved={handleLeadNoteSaved}
+                            />
                           </td>
                           <td className="px-6 py-4">
                             {d.driver_name ? (
@@ -335,6 +354,18 @@ const Dispatch = () => {
                         >
                           {d.status}
                         </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[9px] font-black uppercase text-slate-400">
+                          Note
+                        </span>
+                        <LeadNote
+                          leadId={d.lead_id}
+                          note={d.notes}
+                          customerName={d.customer_name}
+                          onSaved={handleLeadNoteSaved}
+                          widthClass="w-[200px]"
+                        />
                       </div>
                       <div className="bg-slate-50 rounded-xl p-3 flex justify-between items-center">
                         <div className="text-[10px]">

@@ -24,6 +24,7 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import LeadNote from "./LeadNote";
 
 const Customer = () => {
   const navigate = useNavigate();
@@ -105,6 +106,16 @@ const Customer = () => {
     } finally {
       setPageLoading(false);
     }
+  };
+
+  const handleLeadNoteSaved = (leadId, note) => {
+    setCustomer((prev) =>
+      prev.map((c) =>
+        (c.lead?.id ?? c.lead_id) === leadId
+          ? { ...c, lead: { ...c.lead, notes: note } }
+          : c,
+      ),
+    );
   };
 
   useEffect(() => {
@@ -266,6 +277,9 @@ const Customer = () => {
                       <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100">
                         Name Change
                       </th>
+                      <th className="px-6 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100">
+                        Notes
+                      </th>
                       <th className="px-6 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100">
                         Capacity
                       </th>
@@ -371,6 +385,15 @@ const Customer = () => {
                             )}
                           </td>
 
+                          <td className="px-6 py-4 text-center">
+                            <LeadNote
+                              leadId={c.lead?.id ?? c.lead_id}
+                              note={c.lead?.notes}
+                              customerName={c.lead?.customer_name}
+                              onSaved={handleLeadNoteSaved}
+                            />
+                          </td>
+
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="flex items-center gap-1 text-[#1a5695] font-black text-sm">
                               {(c.lead?.total_capacity / 1000).toFixed(2)}{" "}
@@ -473,7 +496,7 @@ const Customer = () => {
                     ) : (
                       /* NO DATA FOUND ROW */
                       <tr>
-                        <td colSpan={6} className="py-20 text-center">
+                        <td colSpan={7} className="py-20 text-center">
                           <div className="flex flex-col items-center justify-center gap-3">
                             <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center border border-dashed border-slate-200">
                               <Search className="text-slate-300" size={24} />

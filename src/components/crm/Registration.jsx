@@ -30,6 +30,7 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import LeadNote from "./LeadNote";
 
 const Registration = () => {
   const navigate = useNavigate();
@@ -368,6 +369,16 @@ const Registration = () => {
     );
   });
 
+  const handleLeadNoteSaved = (leadId, note) => {
+    setCustomers((prev) =>
+      prev.map((item) =>
+        item.lead?.id === leadId
+          ? { ...item, lead: { ...item.lead, notes: note } }
+          : item,
+      ),
+    );
+  };
+
   return (
     <div className="crm-shell min-h-screen bg-slate-50 flex">
       <Sidebar
@@ -424,6 +435,9 @@ const Registration = () => {
                     <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">
                       Address
                     </th>
+                    <th className="px-6 py-4 text-center text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">
+                      Notes
+                    </th>
                     <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">
                       Capacity
                     </th>
@@ -442,7 +456,7 @@ const Registration = () => {
                   {loading ? (
                     /* LOADING STATE */
                     <tr>
-                      <td colSpan={5} className="py-24 text-center">
+                      <td colSpan={7} className="py-24 text-center">
                         <Loader2
                           className="animate-spin text-[#1a5695] mx-auto"
                           size={36}
@@ -507,6 +521,14 @@ const Registration = () => {
                           <p className="text-slate-500 text-xs font-medium max-w-[200px] truncate">
                             {item.lead?.address}
                           </p>
+                        </td>
+                        <td className="px-6 py-4 text-center">
+                          <LeadNote
+                            leadId={item.lead?.id ?? item.lead_id}
+                            note={item.lead?.notes}
+                            customerName={item.lead?.customer_name}
+                            onSaved={handleLeadNoteSaved}
+                          />
                         </td>
                         <td className="px-6 py-4 font-black text-[#1a5695] text-sm">
                           {(item.lead?.total_capacity / 1000).toFixed(2)} kW
@@ -660,7 +682,7 @@ const Registration = () => {
                   ) : (
                     /* NO DATA FOUND STATE */
                     <tr>
-                      <td colSpan={5} className="py-24 text-center">
+                      <td colSpan={7} className="py-24 text-center">
                         <div className="flex flex-col items-center justify-center gap-2">
                           <div className="bg-slate-100 p-4 rounded-full">
                             <Search className="text-slate-400" size={32} />
