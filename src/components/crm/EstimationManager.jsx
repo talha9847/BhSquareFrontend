@@ -156,7 +156,7 @@ const EstimationManager = () => {
   };
 
   useEffect(() => {
-    getEstimations();
+    // getEstimations();
     getEstimationTypes();
     getPhaseTypes();
     getInverters();
@@ -452,6 +452,9 @@ const EstimationManager = () => {
                 id="phase"
                 className="w-full appearance-none bg-slate-50 border border-slate-200 hover:border-[#1a5695] focus:border-[#1a5695] focus:ring-4 focus:ring-blue-100 rounded-2xl px-5 py-4 pr-12 text-sm font-bold text-slate-700 outline-none transition-all cursor-pointer"
               >
+                <option value={0} key={0}>
+                  Select Phase
+                </option>
                 {phaseTypes.length > 0 ? (
                   phaseTypes.map((pt) => (
                     <option key={pt.id} value={pt.id}>
