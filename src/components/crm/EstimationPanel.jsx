@@ -22,6 +22,7 @@ import {
 import { toast } from "react-toastify";
 import Button from "../ui/Button";
 import { Field as CrmField, Select } from "../ui/Field";
+import { downloadBillOfMaterialsPDF } from "../../utils/pdfUtils";
 
 // =========================================================
 // HELPERS
@@ -260,6 +261,7 @@ const EstimationPanel = ({
       String(calculatedFrom.phaseId) !== String(phaseId));
   const [loading, setLoading] = useState(false);
   const [sendingWa, setSendingWa] = useState(false);
+  const [bomPdfLoading, setBomPdfLoading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState("");
   const [previewLoading, setPreviewLoading] = useState(false);
 
@@ -346,6 +348,16 @@ const EstimationPanel = ({
 
   const pricingTotal = materialCost + profitAfterDis + dealerCost * totalKw;
   const afterSubsidyTotal = pricingTotal - subsidyAmount;
+
+  const selectedPhaseName =
+    phaseTypes.find((phase) => String(phase.id) === String(phaseId))?.name ||
+    {
+      1: "Residential - 1 Phase",
+      2: "Residential - 3 Phase",
+      3: "Commercial - 1 Phase",
+      4: "Commercial - 3 Phase",
+    }[String(phaseId)] ||
+    `Phase ${phaseId}`;
 
   // =========================================================
   // HANDLERS
@@ -513,6 +525,40 @@ const EstimationPanel = ({
     window.addEventListener("afterprint", handleAfterPrint);
     window.print();
   }, [buildPdfBlob, inputData.customer_name, inputData.panel_brand, kw]);
+
+  // ---------- Download the calculated bill of materials as a PDF ----------
+  const handleDownloadBOM = useCallback(async () => {
+    if (!estimationResult?.items?.length) {
+      toast.error("Please calculate the bill of materials first");
+      return;
+    }
+
+    try {
+      setBomPdfLoading(true);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      downloadBillOfMaterialsPDF({
+        estimation: estimationResult,
+        inputData,
+        phaseName: selectedPhaseName,
+        dealerCost,
+        subsidy: subsidyAmount,
+      });
+
+      toast.success("PDF downloaded successfully");
+    } catch (error) {
+      console.error("BOM PDF download failed:", error);
+      toast.error(error.message || "Failed to download PDF");
+    } finally {
+      setBomPdfLoading(false);
+    }
+  }, [
+    estimationResult,
+    inputData,
+    selectedPhaseName,
+    dealerCost,
+    subsidyAmount,
+  ]);
 
   // ---------- Browser print (Download button) ----------
 
@@ -1060,12 +1106,25 @@ const EstimationPanel = ({
                 {loading ? "Calculating…" : "Calculate Bill of Materials"}
               </Button>
               {!!estimationResult?.items?.length && (
-                <a
-                  href={`#${sectionId}-materials`}
-                  className="mt-2 flex min-h-10 items-center justify-center gap-2 rounded-lg text-xs font-bold text-(--crm-primary) hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-(--crm-primary)"
-                >
-                  View materials breakdown <ArrowDown size={14} aria-hidden="true" />
-                </a>
+                <>
+                  <Button
+                    block
+                    variant="secondary"
+                    icon={Download}
+                    loading={bomPdfLoading}
+                    disabled={loading}
+                    onClick={handleDownloadBOM}
+                    className="mt-2"
+                  >
+                    {bomPdfLoading ? "Generating PDF…" : "Download PDF"}
+                  </Button>
+                  <a
+                    href={`#${sectionId}-materials`}
+                    className="mt-2 flex min-h-10 items-center justify-center gap-2 rounded-lg text-xs font-bold text-(--crm-primary) hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-(--crm-primary)"
+                  >
+                    View materials breakdown <ArrowDown size={14} aria-hidden="true" />
+                  </a>
+                </>
               )}
             </div>
           </aside>

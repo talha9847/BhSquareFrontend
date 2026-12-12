@@ -19,6 +19,7 @@ import {
   Edit3,
   X,
   ArrowUpWideNarrow,
+  BadgeCheck,
 } from "lucide-react";
 
 import axios from "axios";
@@ -300,7 +301,7 @@ const LoanModule = ({ customerId }) => {
   );
 };
 
-const TechnicalModule = ({ customerId }) => {
+const TechnicalModule = ({ customerId, onTechLoaded }) => {
   const [tech, setTech] = useState(null);
   const navigate = useNavigate();
   useEffect(() => {
@@ -312,6 +313,7 @@ const TechnicalModule = ({ customerId }) => {
         );
         if (res.status === 200) {
           setTech(res.data.data);
+          onTechLoaded?.(res.data.data?.cs_no || "");
           console.log(res.data.data);
           docId = res.data.data.document_id;
           console.log(docId);
@@ -319,7 +321,7 @@ const TechnicalModule = ({ customerId }) => {
       } catch (err) {}
     };
     if (customerId) fetchTech();
-  }, [customerId]);
+  }, [customerId, onTechLoaded]);
 
   if (!tech) return null;
 
@@ -1243,6 +1245,7 @@ const CustomerMaster = () => {
   const [loading, setLoading] = useState(true);
   const [lead, setLead] = useState(null);
   const [stages, setStages] = useState([]);
+  const [csNo, setCsNo] = useState("");
   const [editModalOpen, setEditModalOpen] = useState(false);
 
   const formatIST = (dateString) => {
@@ -1343,6 +1346,38 @@ const CustomerMaster = () => {
                     }
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-12 gap-y-6">
+                      {/* CS No. — highlighted special reference */}
+                      {csNo && (
+                        <div className="group relative col-span-full overflow-hidden rounded-2xl border border-[#1a5695]/20 bg-gradient-to-br from-[#1a5695] via-[#18508a] to-[#123f6e] p-5 text-white shadow-lg shadow-blue-900/10 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl sm:p-6">
+                          {/* soft glows */}
+                          <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-amber-300/20 blur-3xl" />
+                          <div className="pointer-events-none absolute -bottom-14 -left-10 h-36 w-36 rounded-full bg-emerald-400/10 blur-3xl" />
+
+                          <div className="relative flex flex-wrap items-center justify-between gap-4">
+                            <div className="flex min-w-0 items-center gap-4">
+                              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-amber-300 ring-1 ring-white/20 backdrop-blur-sm transition-transform duration-300 group-hover:scale-105">
+                                <BadgeCheck size={22} />
+                              </div>
+
+                              <div className="min-w-0">
+                                <p className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.25em] text-blue-100">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+                                  CS No.
+                                </p>
+                                <p className="mt-1 select-all break-words text-xl font-black tracking-[0.14em] text-white tabular-nums sm:text-2xl">
+                                  {csNo}
+                                </p>
+                              </div>
+                            </div>
+
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/25 bg-amber-200/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-amber-200">
+                              <CheckCircle2 size={12} />
+                              Special Reference
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
                       {/* Section: Customer Details */}
                       <DataField
                         label="Full Name"
@@ -1429,7 +1464,10 @@ const CustomerMaster = () => {
                     </div>
                   </ModuleCard>
                   <NameChangeModule customerId={customerId} />
-                  <TechnicalModule customerId={customerId} />
+                  <TechnicalModule
+                    customerId={customerId}
+                    onTechLoaded={setCsNo}
+                  />
                   <LoanModule customerId={customerId} />
                   <KitModule customerId={customerId} />
                   <DispatchModule customerId={customerId} />
