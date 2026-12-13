@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Search,
   X,
@@ -15,12 +15,19 @@ import {
   Users,
   Filter,
   Inbox,
+  CheckCircle2,
+  FileDown,
+  FileSpreadsheet,
 } from "lucide-react";
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
 import { toast } from "react-toastify";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import {
+  exportCommissionExcel,
+  exportCommissionPdf,
+} from "../../utils/commissionExport";
 
 const getEffectiveCommission = (item) => {
   const assigned = item?.commission;
@@ -34,9 +41,7 @@ const getEffectiveCommission = (item) => {
     return Number(assigned);
   }
 
-  return (
-    (Number(item?.total_kw) || 0) * (Number(item?.commission_per_kw) || 0)
-  );
+  return (Number(item?.total_kw) || 0) * (Number(item?.commission_per_kw) || 0);
 };
 
 const formatCurrency = (value) =>
@@ -61,6 +66,12 @@ const getInitials = (name) =>
     .join("")
     .toUpperCase();
 
+const STATUS_OPTIONS = [
+  { value: "pending", label: "Pending" },
+  { value: "paid", label: "Paid" },
+  { value: "all", label: "All Statuses" },
+];
+
 const SuperviCommission = () => {
   const navigate = useNavigate();
 
@@ -68,6 +79,7 @@ const SuperviCommission = () => {
   const [tableLoading, setTableLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSupervisor, setSelectedSupervisor] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("pending");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [btnLoading, setBtnLoading] = useState(false);
 
@@ -78,30 +90,29 @@ const SuperviCommission = () => {
   const [commissionValue, setCommissionValue] = useState("");
   const [status, setStatus] = useState("pending");
 
-  const getCommissionData = async () => {
+  const getCommissionData = useCallback(async () => {
     setTableLoading(true);
     try {
-      const res = await axios.get(
-        `/api/wiring/getPendingSupervisorCommissions`,
-        {
-          withCredentials: true,
-        },
-      );
-      if (res.status === 200) setLeads(res.data.data);
-    } catch (error) {
+      const res = await axios.get(`/api/wiring/getSupervisorCommissions`, {
+        params: { status: statusFilter },
+        withCredentials: true,
+      });
+      if (res.status === 200) setLeads(res.data.data || []);
+    } catch {
       toast.error("Failed to load records");
     } finally {
       setTableLoading(false);
     }
-  };
+  }, [statusFilter]);
 
   useEffect(() => {
     getCommissionData();
-  }, []);
+  }, [getCommissionData]);
 
   const supervisorOptions = useMemo(() => {
-    return [...new Set(leads.map((item) => item.source_name).filter(Boolean))]
-      .sort((a, b) => a.localeCompare(b));
+    return [
+      ...new Set(leads.map((item) => item.source_name).filter(Boolean)),
+    ].sort((a, b) => a.localeCompare(b));
   }, [leads]);
 
   useEffect(() => {
@@ -157,6 +168,47 @@ const SuperviCommission = () => {
   const selectedLabel =
     selectedSupervisor === "all" ? "All Supervisors" : selectedSupervisor;
 
+  const statusLabel =
+    statusFilter === "all"
+      ? "All"
+      : statusFilter.charAt(0).toUpperCase() + statusFilter.slice(1);
+  const recordScope = statusFilter === "all" ? "total" : statusFilter;
+  const amountTitle =
+    statusFilter === "pending"
+      ? "Total Pending Amount"
+      : statusFilter === "paid"
+        ? "Total Paid Amount"
+        : "Total Commission Amount";
+  const capacityTitle =
+    statusFilter === "all" ? "Total Capacity" : `${statusLabel} Capacity`;
+  const amountColumnTitle =
+    statusFilter === "pending"
+      ? "Pending Amount"
+      : statusFilter === "paid"
+        ? "Paid Amount"
+        : "Commission Amount";
+  const queueTitle =
+    statusFilter === "all"
+      ? "Full Commission Queue"
+      : `${statusLabel} Commission Queue`;
+  const countBadge = statusFilter === "all" ? "Total" : statusLabel;
+  const countBadgeClass =
+    statusFilter === "paid"
+      ? "bg-emerald-50 border-emerald-100 text-emerald-600"
+      : statusFilter === "all"
+        ? "bg-blue-50 border-blue-100 text-[#1a5695]"
+        : "bg-amber-50 border-amber-100 text-amber-600";
+  const emptyTitle =
+    statusFilter === "all"
+      ? "No commissions found"
+      : `No ${statusFilter} commissions`;
+  const emptyDescription =
+    statusFilter === "pending"
+      ? "Everything is settled for supervisors right now."
+      : statusFilter === "paid"
+        ? "No supervisor commissions have been marked as paid yet."
+        : "There are no supervisor commission records yet.";
+
   const clearFilters = () => {
     setSelectedSupervisor("all");
     setSearchQuery("");
@@ -200,10 +252,46 @@ const SuperviCommission = () => {
         setIsModalOpen(false);
         getCommissionData();
       }
-    } catch (error) {
+    } catch {
       toast.error("Update failed");
     } finally {
       setBtnLoading(false);
+    }
+  };
+
+  const exportConfig = {
+    items: filteredItems,
+    title: "Supervisor Commission Report",
+    entityLabel: "Supervisor",
+    entityKey: "source_name",
+    statusLabel,
+    scopeLabel: selectedLabel,
+    filename: `Supervisor_Commissions_${statusFilter}_${new Date()
+      .toISOString()
+      .slice(0, 10)}`,
+    getAmount: getEffectiveCommission,
+    getRate: (item) => Number(item?.commission_per_kw) || 0,
+  };
+
+  const handleExportPdf = () => {
+    if (!filteredItems.length) {
+      toast.error("No data available to export");
+      return;
+    }
+
+    exportCommissionPdf(exportConfig);
+  };
+
+  const handleExportExcel = async () => {
+    if (!filteredItems.length) {
+      toast.error("No data available to export");
+      return;
+    }
+
+    try {
+      await exportCommissionExcel(exportConfig);
+    } catch {
+      toast.error("Failed to export Excel");
     }
   };
 
@@ -226,31 +314,49 @@ const SuperviCommission = () => {
                 <Users size={12} /> Payout Control Center
               </div>
               <h1 className="text-3xl lg:text-4xl font-black text-slate-900 tracking-tight uppercase">
-                Supervisor{" "}
-                <span className="text-[#1a5695]">Commissions</span>
+                Supervisor <span className="text-[#1a5695]">Commissions</span>
               </h1>
               <p className="text-sm text-slate-500 font-medium mt-1.5">
-                Review pending payouts, assign amounts and settle supervisor
+                Review payouts, assign amounts and settle supervisor
                 commissions.
               </p>
             </div>
 
-            <button
-              onClick={() => navigate("/allsupercommissions")}
-              className="group inline-flex items-center gap-3 self-start xl:self-auto bg-white border border-slate-200 rounded-2xl pl-5 pr-2 py-2 shadow-sm hover:border-[#1a5695]/30 hover:shadow-md transition-all"
-            >
-              <span className="text-left">
-                <span className="block text-[9px] font-black uppercase tracking-[0.2em] text-slate-400">
-                  History
+            <div className="flex flex-wrap items-center gap-3 self-start xl:self-auto">
+              <button
+                type="button"
+                onClick={handleExportPdf}
+                disabled={tableLoading || filteredItems.length === 0}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-rose-50 border border-rose-100 text-rose-600 text-[10px] font-black uppercase tracking-wider shadow-sm hover:bg-rose-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <FileDown size={16} /> Download PDF
+              </button>
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                disabled={tableLoading || filteredItems.length === 0}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-600 text-[10px] font-black uppercase tracking-wider shadow-sm hover:bg-emerald-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <FileSpreadsheet size={16} /> Excel
+              </button>
+
+              <button
+                onClick={() => navigate("/allsupercommissions")}
+                className="group inline-flex items-center gap-3 bg-white border border-slate-200 rounded-2xl pl-5 pr-2 py-2 shadow-sm hover:border-[#1a5695]/30 hover:shadow-md transition-all"
+              >
+                <span className="text-left">
+                  <span className="block text-[9px] font-black uppercase tracking-[0.2em] text-slate-400">
+                    History
+                  </span>
+                  <span className="block text-[11px] font-black uppercase tracking-wide text-slate-700">
+                    All Commissions
+                  </span>
                 </span>
-                <span className="block text-[11px] font-black uppercase tracking-wide text-slate-700">
-                  All Commissions
+                <span className="w-9 h-9 rounded-xl bg-slate-50 text-slate-400 group-hover:bg-[#1a5695] group-hover:text-white flex items-center justify-center transition-all">
+                  <ChevronRight size={16} />
                 </span>
-              </span>
-              <span className="w-9 h-9 rounded-xl bg-slate-50 text-slate-400 group-hover:bg-[#1a5695] group-hover:text-white flex items-center justify-center transition-all">
-                <ChevronRight size={16} />
-              </span>
-            </button>
+              </button>
+            </div>
           </div>
 
           {/* SUMMARY */}
@@ -262,7 +368,7 @@ const SuperviCommission = () => {
               <div className="relative flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-[10px] font-black uppercase tracking-[0.24em] text-blue-100/80">
-                    Total Pending Amount
+                    {amountTitle}
                   </p>
                   <h2 className="text-4xl lg:text-5xl font-black tracking-tight mt-3">
                     {formatCurrency(summary.totalAmount)}
@@ -272,7 +378,8 @@ const SuperviCommission = () => {
                       <User size={12} /> {selectedLabel}
                     </span>
                     <span className="text-[10px] font-bold text-blue-100/70 uppercase tracking-wider">
-                      {summary.count} pending records
+                      {summary.count} {recordScope} record
+                      {summary.count === 1 ? "" : "s"}
                     </span>
                   </div>
                   {summary.unassigned > 0 && (
@@ -293,7 +400,7 @@ const SuperviCommission = () => {
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
-                    Pending Records
+                    {statusLabel} Records
                   </p>
                   <h2 className="text-3xl font-black text-slate-900 tracking-tight mt-2">
                     {summary.count}
@@ -327,7 +434,7 @@ const SuperviCommission = () => {
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
-                    Pending Capacity
+                    {capacityTitle}
                   </p>
                   <h2 className="text-3xl font-black text-slate-900 tracking-tight mt-2">
                     {formatNumber(summary.totalKw)}{" "}
@@ -342,7 +449,7 @@ const SuperviCommission = () => {
               </div>
 
               <p className="text-[10px] font-semibold text-slate-400 mt-5">
-                Across {summary.count} pending installation
+                Across {summary.count} {recordScope} installation
                 {summary.count === 1 ? "" : "s"}
               </p>
             </div>
@@ -351,7 +458,29 @@ const SuperviCommission = () => {
           {/* FILTERS */}
           <div className="bg-white p-4 rounded-3xl border border-slate-200 mb-6 shadow-sm">
             <div className="flex flex-col lg:flex-row gap-3">
-              <div className="relative w-full lg:w-80">
+              <div className="relative w-full lg:w-52">
+                <Filter
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                  size={16}
+                />
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="w-full appearance-none pl-11 pr-10 py-3 bg-slate-50 border border-slate-100 rounded-2xl outline-none text-sm font-bold text-slate-700 focus:bg-white focus:border-[#1a5695] transition-all cursor-pointer"
+                >
+                  {STATUS_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                  size={16}
+                />
+              </div>
+
+              <div className="relative w-full lg:w-72">
                 <User
                   className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
                   size={17}
@@ -412,10 +541,12 @@ const SuperviCommission = () => {
               <Filter size={12} />
               Showing
               <span className="text-[#1a5695]">{filteredItems.length}</span>
-              of <span>{scopedItems.length}</span> pending records
+              of <span>{scopedItems.length}</span> {recordScope} record
+              {scopedItems.length === 1 ? "" : "s"}
               {selectedSupervisor !== "all" && (
                 <>
-                  for <span className="text-slate-600">{selectedSupervisor}</span>
+                  for{" "}
+                  <span className="text-slate-600">{selectedSupervisor}</span>
                 </>
               )}
             </div>
@@ -426,14 +557,16 @@ const SuperviCommission = () => {
             <div className="px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-black uppercase tracking-wider text-slate-800">
-                  Pending Commission Queue
+                  {queueTitle}
                 </h2>
                 <p className="text-[11px] text-slate-400 font-medium mt-0.5">
                   Select a record to assign or update its supervisor payout.
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1.5 rounded-full bg-amber-50 border border-amber-100 text-amber-600 text-[10px] font-black uppercase tracking-wider">
-                <Clock size={12} /> {filteredItems.length} Pending
+              <span
+                className={`inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1.5 rounded-full border text-[10px] font-black uppercase tracking-wider ${countBadgeClass}`}
+              >
+                <Clock size={12} /> {filteredItems.length} {countBadge}
               </span>
             </div>
 
@@ -450,12 +583,12 @@ const SuperviCommission = () => {
                   <Inbox size={26} />
                 </div>
                 <p className="text-sm font-black uppercase tracking-wider text-slate-500">
-                  No pending commissions
+                  {emptyTitle}
                 </p>
                 <p className="text-xs text-slate-400 font-medium mt-1 max-w-sm">
                   {hasActiveFilters
                     ? "No records match the selected supervisor or search."
-                    : "Everything is settled for supervisors right now."}
+                    : emptyDescription}
                 </p>
                 {hasActiveFilters && (
                   <button
@@ -485,7 +618,7 @@ const SuperviCommission = () => {
                         Rate / kW
                       </th>
                       <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100">
-                        Pending Amount
+                        {amountColumnTitle}
                       </th>
                       <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right border-b border-slate-100">
                         Action
@@ -499,6 +632,9 @@ const SuperviCommission = () => {
                         item.commission !== null &&
                         item.commission !== undefined &&
                         item.commission !== "";
+                      const isPaid =
+                        String(item.status || "pending").toLowerCase() ===
+                        "paid";
 
                       return (
                         <tr
@@ -517,6 +653,20 @@ const SuperviCommission = () => {
                                 <div className="text-[10px] text-slate-400 font-semibold mt-0.5">
                                   {item.mobile || "No mobile"}
                                 </div>
+                                <span
+                                  className={`mt-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-black uppercase tracking-wider ${
+                                    isPaid
+                                      ? "border-emerald-100 bg-emerald-50 text-emerald-600"
+                                      : "border-amber-100 bg-amber-50 text-amber-600"
+                                  }`}
+                                >
+                                  {isPaid ? (
+                                    <CheckCircle2 size={10} />
+                                  ) : (
+                                    <Clock size={10} />
+                                  )}
+                                  {isPaid ? "Paid" : "Pending"}
+                                </span>
                               </div>
                             </div>
                           </td>

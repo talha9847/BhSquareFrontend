@@ -72,9 +72,10 @@ const Wiring = () => {
     //   toast.info("Technician cannot be changed after inventory is finalized");
     //   return;
     // }
+    console.log(item);
     setActiveItem(item);
     setSelectedTechId(item.technician_id || "");
-    setSelectedDate(item.technician_date || "");
+    setSelectedDate(item.date || "");
     setIsTechModalOpen(true);
   };
 
