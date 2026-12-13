@@ -68,10 +68,10 @@ const Wiring = () => {
 
   const handleAssignClick = (item) => {
     // GUARD: If inventory is already done, block modal opening
-    if (item.wiring_inv_status === "done") {
-      toast.info("Technician cannot be changed after inventory is finalized");
-      return;
-    }
+    // if (item.wiring_inv_status === "done") {
+    //   toast.info("Technician cannot be changed after inventory is finalized");
+    //   return;
+    // }
     setActiveItem(item);
     setSelectedTechId(item.technician_id || "");
     setSelectedDate(item.technician_date || "");
@@ -206,7 +206,8 @@ const Wiring = () => {
                   </thead>
                   <tbody className="divide-y divide-slate-50">
                     {filteredItems.map((item) => {
-                      const isLocked = item.wiring_inv_status === "done";
+                      const isLocked = false;
+                      // const isLocked = item.wiring_inv_status === "done";
                       return (
                         <tr
                           key={item.wiring_id}
