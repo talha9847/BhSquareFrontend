@@ -474,7 +474,8 @@ const Registration = () => {
                           <div className="flex items-center gap-3">
                             {/* Avatar Box */}
                             <div className="w-12 h-12 bg-blue-50 text-[#1a5695] rounded-2xl flex items-center justify-center font-black border border-blue-100 uppercase text-[15px] leading-none">
-                              {item.registration.file_generation.cs_no || "N/A"}
+                              {item.registration?.file_generation?.cs_no ||
+                                "N/A"}
                             </div>
                             <div>
                               <p
