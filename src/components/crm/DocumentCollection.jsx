@@ -517,6 +517,7 @@ const DocumentCollection = () => {
         toast.success(
           res.data.message || "Technical finalization saved successfully",
         );
+        setIsTechFound(true);
       }
     } catch (error) {
       console.error("Technical Finalization Error:", error);
@@ -1308,7 +1309,7 @@ const DocumentCollection = () => {
                 </div>
 
                 {/* Ready-to-advance banner — now sticky at the bottom of the flow */}
-                {gotoNext && (
+                {gotoNext && isTechFound && (
                   <div className="sticky bottom-4 z-30 animate-in slide-in-from-bottom-4 duration-500">
                     <div className="bg-white/95 backdrop-blur-md border border-emerald-200 ring-1 ring-emerald-100 shadow-xl shadow-emerald-900/10 p-4 rounded-3xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                       <div className="flex items-center gap-4 min-w-0">
@@ -1330,7 +1331,7 @@ const DocumentCollection = () => {
 
                       <button
                         onClick={goToNextStage}
-                        disabled={nextLoad}
+                        disabled={nextLoad || !isTechFound}
                         className="group shrink-0 bg-[#1a5695] hover:bg-[#15467a] text-white px-8 py-3.5 rounded-2xl font-black text-[10px] uppercase tracking-widest flex items-center justify-center gap-3 transition-all shadow-lg shadow-blue-900/10 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
                       >
                         {nextLoad ? (
