@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Users,
@@ -25,8 +25,6 @@ import {
   Calculator,
 } from "lucide-react";
 import {
-  AreaChart,
-  Area,
   BarChart,
   Bar,
   XAxis,
@@ -43,57 +41,53 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable"; // Import it as a variable
 import logo from "../../assets/logo.png";
 
-// Custom legend for the stage workload bar chart
-const StageWorkloadLegend = () => (
-  <div className="flex items-center gap-5 pr-1 text-[11px] font-bold text-slate-500">
-    <span className="flex items-center gap-2">
-      <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-b from-blue-400 to-[#1a5695]" />
-      Pending Files
-    </span>
-    <span className="flex items-center gap-2">
-      <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-b from-amber-300 to-amber-500" />
-      Capacity (kW)
-    </span>
-  </div>
-);
-
-const StageWorkloadTooltip = ({ active, payload }) => {
+const PerformanceTrendsTooltip = ({ active, payload }) => {
   if (!active || !payload || payload.length === 0) return null;
 
   const data = payload[0].payload;
-  const avgLoad = data.files > 0 ? data.capacity / data.files : 0;
+  const leads = Number(data.total_leads) || 0;
+  const converted = Number(data.converted_customers) || 0;
+  const completed = Number(data.stage_9_done) || 0;
+  const conversionRate = leads > 0 ? (converted / leads) * 100 : 0;
 
   return (
-    <div className="min-w-[215px] rounded-2xl border border-slate-100 bg-white/95 px-4 py-3 shadow-2xl backdrop-blur">
+    <div className="min-w-[225px] rounded-2xl border border-slate-100 bg-white/95 px-4 py-3 shadow-2xl backdrop-blur">
       <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-        {data.fullName}
+        {data.month}
       </p>
       <div className="mt-2.5 space-y-2">
         <div className="flex items-center justify-between gap-6">
           <span className="flex items-center gap-2 text-xs font-bold text-slate-500">
             <span className="h-2 w-2 rounded-full bg-[#1a5695]" />
-            Pending Files
+            New Leads
+          </span>
+          <span className="text-sm font-black text-slate-900">{leads}</span>
+        </div>
+        <div className="flex items-center justify-between gap-6">
+          <span className="flex items-center gap-2 text-xs font-bold text-slate-500">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            Converted
           </span>
           <span className="text-sm font-black text-slate-900">
-            {data.files}
+            {converted}
           </span>
         </div>
         <div className="flex items-center justify-between gap-6">
           <span className="flex items-center gap-2 text-xs font-bold text-slate-500">
-            <span className="h-2 w-2 rounded-full bg-amber-400" />
-            Capacity
+            <span className="h-2 w-2 rounded-full bg-amber-500" />
+            Completed
           </span>
           <span className="text-sm font-black text-slate-900">
-            {data.capacity.toFixed(2)} kW
+            {completed}
           </span>
         </div>
       </div>
       <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2">
         <span className="text-[10px] font-bold uppercase tracking-tight text-slate-400">
-          Avg / File
+          Conversion Rate
         </span>
-        <span className="text-[11px] font-black text-[#1a5695]">
-          {avgLoad.toFixed(2)} kW
+        <span className="text-[11px] font-black text-emerald-600">
+          {conversionRate.toFixed(1)}%
         </span>
       </div>
     </div>
@@ -326,29 +320,6 @@ const Dashboard = () => {
     }
   };
 
-  // Stage-wise chart data (pending files + capacity in kW)
-  const stageChartData = useMemo(() => {
-    return stageStats.map((stage) => {
-      const rawName = stage.stage_name || `Stage ${stage.stage_id}`;
-
-      return {
-        fullName: rawName,
-        name: rawName.length > 18 ? `${rawName.slice(0, 17)}…` : rawName,
-        files: Number(stage.pending_count) || 0,
-        capacity: parseFloat(stage.pending_capacity_kw) / 1000 || 0,
-      };
-    });
-  }, [stageStats]);
-
-  const totalPendingFiles = stageChartData.reduce(
-    (acc, stage) => acc + stage.files,
-    0,
-  );
-  const totalPendingKw = stageChartData.reduce(
-    (acc, stage) => acc + stage.capacity,
-    0,
-  );
-
   // Reusable StatCard Component
   const StatCard = ({
     label,
@@ -523,9 +494,11 @@ const Dashboard = () => {
                   </div>
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart
+                    <BarChart
                       data={analyticsData}
                       margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                      barGap={5}
+                      barCategoryGap="24%"
                     >
                       <defs>
                         <linearGradient
@@ -535,16 +508,28 @@ const Dashboard = () => {
                           x2="0"
                           y2="1"
                         >
-                          <stop
-                            offset="5%"
-                            stopColor="#1a5695"
-                            stopOpacity={0.15}
-                          />
-                          <stop
-                            offset="95%"
-                            stopColor="#1a5695"
-                            stopOpacity={0}
-                          />
+                          <stop offset="0%" stopColor="#3b82f6" />
+                          <stop offset="100%" stopColor="#1a5695" />
+                        </linearGradient>
+                        <linearGradient
+                          id="colorConverted"
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop offset="0%" stopColor="#34d399" />
+                          <stop offset="100%" stopColor="#10b981" />
+                        </linearGradient>
+                        <linearGradient
+                          id="colorCompleted"
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop offset="0%" stopColor="#fcd34d" />
+                          <stop offset="100%" stopColor="#f59e0b" />
                         </linearGradient>
                       </defs>
                       <CartesianGrid
@@ -573,11 +558,8 @@ const Dashboard = () => {
                         }}
                       />
                       <Tooltip
-                        contentStyle={{
-                          borderRadius: "20px",
-                          border: "none",
-                          boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1)",
-                        }}
+                        cursor={{ fill: "#f8fafc" }}
+                        content={<PerformanceTrendsTooltip />}
                       />
                       <Legend
                         iconType="circle"
@@ -589,33 +571,31 @@ const Dashboard = () => {
                           fontWeight: "bold",
                         }}
                       />
-                      <Area
+                      <Bar
                         name="New Leads"
-                        type="monotone"
                         dataKey="total_leads"
-                        stroke="#1a5695"
-                        strokeWidth={4}
-                        fillOpacity={1}
                         fill="url(#colorLeads)"
+                        radius={[8, 8, 0, 0]}
+                        maxBarSize={26}
+                        animationDuration={1200}
                       />
-                      <Area
+                      <Bar
                         name="Converted"
-                        type="monotone"
                         dataKey="converted_customers"
-                        stroke="#10b981"
-                        strokeWidth={4}
-                        fill="transparent"
+                        fill="url(#colorConverted)"
+                        radius={[8, 8, 0, 0]}
+                        maxBarSize={26}
+                        animationDuration={1350}
                       />
-                      <Area
+                      <Bar
                         name="Completed"
-                        type="monotone"
                         dataKey="stage_9_done"
-                        stroke="#f59e0b"
-                        strokeWidth={2}
-                        strokeDasharray="8 5"
-                        fill="transparent"
+                        fill="url(#colorCompleted)"
+                        radius={[8, 8, 0, 0]}
+                        maxBarSize={26}
+                        animationDuration={1500}
                       />
-                    </AreaChart>
+                    </BarChart>
                   </ResponsiveContainer>
                 )}
               </div>
@@ -679,189 +659,6 @@ const Dashboard = () => {
                   )}
                   Download PDF
                 </button>
-              </div>
-            </div>
-          </section>
-
-          {/* --- STAGE-WISE WORKLOAD BAR CHART --- */}
-          <section className="mb-10">
-            <div className="bg-white p-6 md:p-8 rounded-[2.5rem] border border-slate-200 shadow-sm relative overflow-hidden">
-              {/* Soft background accents */}
-              <div className="pointer-events-none absolute -top-24 -right-20 h-64 w-64 rounded-full bg-blue-50 blur-3xl" />
-              <div className="pointer-events-none absolute -bottom-28 -left-16 h-64 w-64 rounded-full bg-amber-50/70 blur-3xl" />
-
-              <div className="relative z-10 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-5 mb-4">
-                <div>
-                  <h2 className="text-xl font-black text-slate-800 flex flex-wrap items-center gap-3">
-                    <span className="p-2 bg-gradient-to-br from-[#1a5695] to-blue-500 rounded-xl shadow-lg shadow-blue-900/20">
-                      <BarChart3 className="text-white" size={20} />
-                    </span>
-                    Stage-wise Workload
-                    <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600 text-[9px] font-black uppercase tracking-widest">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      Live
-                    </span>
-                  </h2>
-                  <p className="text-sm text-slate-400 font-medium mt-1">
-                    Pending files and system capacity across every pipeline
-                    stage
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="px-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-100">
-                    <p className="text-[9px] font-black uppercase tracking-widest text-slate-400">
-                      Stages
-                    </p>
-                    <p className="text-sm font-black text-slate-800">
-                      {stageLoading ? "—" : stageStats.length}
-                    </p>
-                  </div>
-                  <div className="px-4 py-2.5 rounded-2xl bg-blue-50/70 border border-blue-100/60">
-                    <p className="text-[9px] font-black uppercase tracking-widest text-blue-400">
-                      Pending Files
-                    </p>
-                    <p className="text-sm font-black text-[#1a5695]">
-                      {stageLoading ? "—" : totalPendingFiles}
-                    </p>
-                  </div>
-                  <div className="px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-100">
-                    <p className="text-[9px] font-black uppercase tracking-widest text-amber-500">
-                      Total Load
-                    </p>
-                    <p className="text-sm font-black text-amber-600">
-                      {stageLoading ? "—" : totalPendingKw.toFixed(2)}
-                      <span className="text-[10px] ml-1">kW</span>
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="relative z-10">
-                {stageLoading ? (
-                  <div className="h-[400px] w-full flex flex-col items-center justify-center bg-slate-50/50 rounded-[2rem] border-2 border-dashed border-slate-100">
-                    <Loader2 className="animate-spin text-[#1a5695] mb-2" />
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-tighter">
-                      Plotting Stage Workload...
-                    </p>
-                  </div>
-                ) : stageChartData.length === 0 ? (
-                  <div className="h-[400px] w-full flex flex-col items-center justify-center bg-slate-50/50 rounded-[2rem] border-2 border-dashed border-slate-100">
-                    <BarChart3 className="text-slate-300 mb-2" size={28} />
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-tighter">
-                      No Stage Data Available
-                    </p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto pb-2">
-                    <div className="h-[400px] min-w-[980px]">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart
-                          data={stageChartData}
-                          margin={{ top: 20, right: 8, left: -8, bottom: 10 }}
-                          barGap={5}
-                          barCategoryGap="26%"
-                        >
-                          <defs>
-                            <linearGradient
-                              id="stageFilesGradient"
-                              x1="0"
-                              y1="0"
-                              x2="0"
-                              y2="1"
-                            >
-                              <stop offset="0%" stopColor="#3b82f6" />
-                              <stop offset="100%" stopColor="#1a5695" />
-                            </linearGradient>
-                            <linearGradient
-                              id="stageCapacityGradient"
-                              x1="0"
-                              y1="0"
-                              x2="0"
-                              y2="1"
-                            >
-                              <stop offset="0%" stopColor="#fbbf24" />
-                              <stop offset="100%" stopColor="#f59e0b" />
-                            </linearGradient>
-                          </defs>
-
-                          <CartesianGrid
-                            strokeDasharray="3 3"
-                            vertical={false}
-                            stroke="#f1f5f9"
-                          />
-                          <XAxis
-                            dataKey="name"
-                            interval={0}
-                            angle={-28}
-                            textAnchor="end"
-                            height={90}
-                            tickMargin={14}
-                            axisLine={false}
-                            tickLine={false}
-                            tick={{
-                              fill: "#64748b",
-                              fontSize: 10,
-                              fontWeight: 700,
-                            }}
-                          />
-                          <YAxis
-                            yAxisId="files"
-                            axisLine={false}
-                            tickLine={false}
-                            allowDecimals={false}
-                            width={38}
-                            tick={{
-                              fill: "#94a3b8",
-                              fontSize: 11,
-                              fontWeight: 700,
-                            }}
-                          />
-                          <YAxis
-                            yAxisId="capacity"
-                            orientation="right"
-                            axisLine={false}
-                            tickLine={false}
-                            width={44}
-                            tick={{
-                              fill: "#94a3b8",
-                              fontSize: 11,
-                              fontWeight: 700,
-                            }}
-                          />
-                          <Tooltip
-                            cursor={{ fill: "#f8fafc" }}
-                            content={<StageWorkloadTooltip />}
-                          />
-                          <Legend
-                            content={<StageWorkloadLegend />}
-                            verticalAlign="top"
-                            align="right"
-                            wrapperStyle={{ paddingBottom: "20px" }}
-                          />
-                          <Bar
-                            yAxisId="files"
-                            dataKey="files"
-                            name="Pending Files"
-                            fill="url(#stageFilesGradient)"
-                            radius={[8, 8, 0, 0]}
-                            maxBarSize={26}
-                            animationDuration={1200}
-                          />
-                          <Bar
-                            yAxisId="capacity"
-                            dataKey="capacity"
-                            name="Capacity (kW)"
-                            fill="url(#stageCapacityGradient)"
-                            radius={[8, 8, 0, 0]}
-                            maxBarSize={26}
-                            animationDuration={1400}
-                          />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
           </section>
